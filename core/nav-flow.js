@@ -27,7 +27,7 @@ export function currentLevel(){
   return LEVELS.find(l=>bare(l.playFile||l.file)===here)||null;
 }
 const catOf=lv=>CATEGORIES.find(c=>c.match(lv))||null;
-const chHash=lv=>{ const c=lv&&CHAPTERS.find(c=>c.levels.includes(lv.id)); return c?'#ch-'+c.id:'#exp'; };
+const chHash=lv=>{ const c=lv&&CHAPTERS.find(c=>c.levels.includes(lv.id)); if(c)return '#ch-'+c.id; return lv&&(lv.modes||[]).some(m=>m==='pvp'||m==='pk-live')?'#mode-pvp':'#exp'; };   // 2026-11-29 對戰關卡回首頁＝對戰模式
 
 /* 進關卡時記下「從哪一頁來的」。重新整理、從上一關按「下一關」過來＝沿用原本記的。 */
 export function rememberOrigin(){

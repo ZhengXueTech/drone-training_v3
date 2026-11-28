@@ -99,6 +99,35 @@
   .pvc .acts{justify-content:flex-start}
   .pvc h3{margin:0;font-size:19px} .pvc p{margin:0;color:var(--sub);font-size:14px;line-height:1.6}
   @media (max-width:700px){ .chs{grid-template-columns:repeat(5,minmax(150px,1fr))} }
+  /* 2026-11-29 三個模式 */
+  .v3-hero{padding-top:56px;padding-bottom:22px;}
+  .modes-wrap{padding-top:0;padding-bottom:14px}
+  .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:12px;align-items:stretch}
+  .mode{font:inherit;cursor:pointer;display:flex;gap:12px;align-items:center;text-align:left;color:var(--ink);background:var(--card-a);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:2px solid var(--line);border-radius:20px;padding:14px 18px}
+  .mode .mi{font-size:30px;line-height:1}
+  .mode b{display:block;font-size:20px;font-weight:900}
+  .mode small{display:block;font-size:13px;color:var(--sub);margin-top:2px}
+  .mode:hover{border-color:var(--mc)}
+  .mode.on{border-color:var(--mc);background:color-mix(in srgb,var(--mc) 18%,var(--card-a))}
+  .mode.on b{color:var(--mc)}
+  .reset{font:inherit;font-size:13px;color:var(--sub);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 12px;cursor:pointer;align-self:center;white-space:nowrap}
+  .reset:hover{color:var(--ink)}
+  body[data-mode="pvp"] .kicker{color:#fb923c} body[data-mode="class"] .kicker{color:#60a5fa}
+  .quick{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:flex-start}
+  .quick>a{flex:0 0 auto;margin:0!important}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+  .stp{display:flex;gap:10px;align-items:center;background:var(--card2);border-radius:14px;padding:10px 14px;font-size:14px;color:var(--sub)}
+  .stp b{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#fb923c;color:#1a0d00;font-size:15px}
+  .vgroups{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
+  @media (min-width:900px){ .vgroups{grid-template-columns:1fr 2fr} .vgroups .vg:nth-child(3){grid-column:2;grid-row:1/span 2} .vgroups .vg:nth-child(3) .acts a{flex:1 1 200px} }
+  .vg{background:var(--card2);border:2px solid var(--line);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+  .vg h3{margin:0;font-size:18px} .vg p{margin:0;font-size:13px;color:var(--sub)}
+  .vg .acts a{flex:1 1 140px;justify-content:center}
+  .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .cc{font:inherit;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:18px;background:var(--card2);border:2px solid var(--line);color:var(--ink);text-decoration:none}
+  .cc:hover,.cc:focus{border-color:#60a5fa}
+  .cc .ci{font-size:26px} .cc b{font-size:18px} .cc small{font-size:13px;color:var(--sub);line-height:1.5}
+  @media (max-width:760px){ .modes{grid-template-columns:1fr 1fr 1fr} .reset{grid-column:1/-1;justify-self:end} .mode{flex-direction:column;text-align:center;gap:4px;padding:10px} .mode small{display:none} }
 </style>
 </head>
 <body>
@@ -106,13 +135,9 @@
 <header class="v3-top">
   <span class="v3-brand"><span class="v3-logo"></span>NEWDRONE <small style="font-weight:500;font-size:13px;color:var(--sub);letter-spacing:0">v3</small></span>
   <nav aria-label="主選單">
-    <a href="pages/my-ball.html">我的球機</a>
-    <a href="pages/garage.html">機庫</a>
     <a href="pages/controller-wizard.html">搖桿設定</a>
-    <a href="pages/leaderboard.html">排行榜</a>
-    <a href="pages/report.html">我的成績</a>
-    <a href="pages/cert.html">我的證書</a>
     <button id="b-theme" title="切換遊戲畫面主題"></button>
+    <button id="b-snd" title="音樂與音效（整台電腦記住）"></button>
     <a href="pages/about.html">關於</a>
   </nav>
 </header>
@@ -120,9 +145,26 @@
 <section class="v3-hero">
   <h1>今天，換你當飛行員</h1>
   <p>從飛行入門到無人機足球、競速改機，一章一章往右挑戰。手把、遙控器、鍵盤、平板都能玩。</p>
-  <div class="acts" style="justify-content:center;margin-top:8px">
+</section>
+
+<!-- 2026-11-29 首頁三個模式（老師定案）：單機／對戰模式／課堂；只切換下面內容、不換頁、記住上次選的 -->
+<section class="sec modes-wrap">
+  <div class="modes" role="tablist" aria-label="模式">
+    <button class="mode" data-mode="solo" role="tab" style="--mc:var(--acc)"><span class="mi">🧑‍✈️</span><span><b>單機</b><small>自己練、一章一章闖關</small></span></button>
+    <button class="mode" data-mode="pvp" role="tab" style="--mc:#fb923c"><span class="mi">⚔</span><span><b>對戰模式</b><small>兩支以上搖桿，同場一起飛</small></span></button>
+    <button class="mode" data-mode="class" role="tab" style="--mc:#60a5fa"><span class="mi">🏫</span><span><b>課堂</b><small>全班輪流比分、班級排行</small></span></button>
+    <button id="b-reset" type="button" class="reset" title="擺攤、多人輪流用同一台時：清掉這台的關卡紀錄、球機、證書，下一位從頭開始">🔄 換下一位玩家</button>
+  </div>
+</section>
+
+<div class="mpanel" data-mode="solo">
+<section class="sec" style="padding-bottom:4px">
+  <div class="quick">
     <a class="btn pri" id="b-start" href="levels/t01-checklist.html">開始體驗</a>
-    <a class="btn sec" href="pages/my-ball.html">⚽ 選我的球機</a>
+    <a class="btn sec sm" href="pages/my-ball.html">⚽ 我的球機</a>
+    <a class="btn sec sm" href="pages/garage.html">🔧 機庫</a>
+    <a class="btn sec sm" href="pages/report.html">📊 我的成績</a>
+    <a class="btn sec sm" href="pages/cert.html">🏅 我的證書</a>
   </div>
 </section>
 
@@ -144,7 +186,6 @@
       <div class="row adv"><span>進階訓練 6 關</span><div class="tiles" id="t-adv" style="grid-template-columns:repeat(6,minmax(0,1fr))"></div></div>
     </div>
     <div class="detail" id="detail">把滑鼠移到格子上可以看每一關在練什麼；點格子直接開始。</div>
-    <div style="display:flex;justify-content:flex-end"><button id="b-reset" type="button" style="font:inherit;font-size:14px;color:var(--sub);background:transparent;border:1px solid var(--line);border-radius:999px;padding:6px 14px;cursor:pointer" title="擺攤、多人輪流用同一台時：清掉這台的關卡紀錄、球機、證書，下一位從頭開始">🔄 換下一位玩家（清除這台的紀錄）</button></div>
   </div>
 </section>
 
@@ -157,26 +198,37 @@
   </div>
 </section>
 
+</div>
+
+<div class="mpanel" data-mode="pvp" hidden>
 <section class="sec" id="pvp">
-  <div class="card" style="gap:14px">
-    <div class="head"><div><div class="kicker" style="color:var(--acc2)">對戰入口（PVP）</div><h2>跟同學比</h2></div><span class="st">對戰不是另一章：用的是各章已經有的場地，換成跟人比</span></div>
-    <div class="pv">
-      <div class="pvc">
-        <h3>⚔ 同場即時對戰</h3>
-        <p>兩台以上手把／遙控器接同一台電腦，先進配對大廳分配座位。</p>
-        <div class="acts" id="pv-live"></div>
-      </div>
-      <div class="pvc">
-        <h3>🔁 輪流挑戰</h3>
-        <p>一台電腦輪流上場比分數，適合上課投影。</p>
-        <div class="acts">
-          <a class="btn sec sm" href="pages/pk-turn.html">輪流挑戰賽</a>
-          <a class="btn sec sm" href="pages/leaderboard.html">🏆 班級排行榜</a>
-        </div>
-      </div>
+  <div class="card" style="gap:16px">
+    <div class="head"><div><div class="kicker">對戰模式</div><h2>跟同學同場一起飛</h2></div><span class="st">用的是各章已經有的場地，換成跟人比</span></div>
+    <div class="steps">
+      <div class="stp"><b>1</b><span>接上兩支以上的手把／遙控器（也可以兩組鍵盤）</span></div>
+      <div class="stp"><b>2</b><span>點下面的場地，第一次會先進「配對大廳」分座位</span></div>
+      <div class="stp"><b>3</b><span>每一席都起槳後才開始比賽</span></div>
+    </div>
+    <div class="vgroups" id="pv-groups"></div>
+  </div>
+</section>
+</div>
+
+<div class="mpanel" data-mode="class" hidden>
+<section class="sec" id="class">
+  <div class="card" style="gap:16px">
+    <div class="head"><div><div class="kicker">課堂</div><h2>全班一起來</h2></div><span class="st">一台電腦投影、輪流上場；成績進班級排行榜</span></div>
+    <div class="cgrid">
+      <a class="cc" href="pages/pk-turn.html"><span class="ci">🔁</span><b>輪流挑戰賽</b><small>一支搖桿輪流上場，同一關比分數，適合上課投影。</small></a>
+      <a class="cc" href="pages/leaderboard.html"><span class="ci">🏆</span><b>班級排行榜</b><small>看全班的成績排名。</small></a>
+      <button class="cc" id="b-login" type="button"><span class="ci">☁</span><b>班級登入</b><small>用老師給的班級代碼登入，成績會上傳到班級。</small></button>
+      <a class="cc" href="pages/report.html"><span class="ci">📊</span><b>成績與上傳</b><small>這台電腦上的成績、還沒上傳的會在這裡補傳。</small></a>
+      <a class="cc" href="pages/aim-sheet.html"><span class="ci">🖨</span><b>實體練習記錄單</b><small>九宮格定點射門的 A4 記錄單，實體場練習用。</small></a>
+      <a class="cc" href="pages/teacher.html"><span class="ci">👩‍🏫</span><b>老師專區</b><small>班級設定、成績總覽與教學資源。</small></a>
     </div>
   </div>
 </section>
+</div>
 
 <footer class="v3-foot"><span>開發：新北市立中正國民中學 何政學教師｜推廣：新北市立中正國中自造教育及科技中心</span><span><a href="pages/about.html" style="color:inherit">授權：CC BY-NC-SA 4.0（作者自主開發，歡迎各校非商業使用）</a></span></footer>
 
@@ -254,16 +306,42 @@ function chooseCh(id,focus){
   chooseCh(fromHash||(CHS.some(c=>c.id===saved)?saved:'basic'),false);
   if(fromHash)setTimeout(()=>$('chapters').scrollIntoView({block:'start'}),60);
 }
-/* 對戰入口：同場即時對戰的清單（manifest 裡 modes 有 pvp／pk-live 的） */
+/* 對戰模式：場地分三組（2026-11-29 老師同意：足球／競速／情境對戰） */
 { const live=LEVELS.filter(l=>(l.modes||[]).some(m=>m==='pvp'||m==='pk-live'));
-  const pri=['soccer-pvp','race-pk'];
-  live.sort((a,b)=>(pri.indexOf(b.id)>=0?1:0)-(pri.indexOf(a.id)>=0?1:0));
-  $('pv-live').innerHTML=live.map(l=>`<a class="btn ${pri.includes(l.id)?'pri':'sec'} sm" href="${esc(l.file)}">${esc((l.emoji?l.emoji+' ':'')+l.title.replace(/^情境體驗：/,'').replace(/（PK）$/,''))}</a>`).join(''); }
+  const nm=l=>esc((l.emoji?l.emoji+' ':'')+l.title.replace(/^情境體驗：/,'').replace(/（PK）$/,''));
+  const G=[{t:'⚽ 無人機足球',d:'1v1～3v3，可以跟 AI 混著組隊。',f:l=>/soccer/.test(l.id)},
+           {t:'🏁 競速',d:'改裝賽道上同場比圈速，最多 4 人。',f:l=>/^race/.test(l.id)},
+           {t:'🎯 情境對戰',d:'兩人分割畫面，比誰任務做得多、做得快。',f:l=>!/soccer|^race/.test(l.id)}];
+  $('pv-groups').innerHTML=G.map(g=>{ const ls=live.filter(g.f); if(!ls.length)return '';
+    return `<div class="vg"><h3>${g.t}</h3><p>${g.d}</p><div class="acts">${ls.map(l=>`<a class="btn ${ls.length===1?'pri':'sec'} sm" href="${esc(l.file)}">${nm(l)}</a>`).join('')}</div></div>`; }).join(''); }
+
+/* 三個模式切換：記住上次選的（擺攤停在對戰、上課停在課堂）；從對戰關卡回來網址是 #mode-pvp */
+function setMode(m,scroll){
+  if(!['solo','pvp','class'].includes(m))m='solo';
+  try{ localStorage.setItem('nd3.homeMode',m); }catch{}
+  document.body.dataset.mode=m;
+  document.querySelectorAll('.mode').forEach(b=>{ const on=b.dataset.mode===m; b.classList.toggle('on',on); b.setAttribute('aria-selected',on); });
+  document.querySelectorAll('.mpanel').forEach(p=>p.hidden=p.dataset.mode!==m);
+  if(scroll)document.querySelector('.modes-wrap').scrollIntoView({behavior:'smooth',block:'start'});
+}
+document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode,false)));
+{ let m=null; try{ m=localStorage.getItem('nd3.homeMode'); }catch{}
+  if(location.hash==='#mode-pvp')m='pvp'; else if(/^#(ch-|exp)/.test(location.hash))m='solo'; else if(location.hash==='#mode-class')m='class';
+  setMode(m||'solo',false); }
 
 /* 遊戲畫面主題切換 */
 function themeLabel(){ const t=siteTheme(); $('b-theme').textContent='🎨 '+(SITE_THEMES[t]||'原版畫面'); }
 $('b-theme').addEventListener('click',()=>{ const order=['neon','dusk','off']; const t=siteTheme(); setSiteTheme(order[(order.indexOf(t)+1)%order.length]); themeLabel(); });
 themeLabel();
+
+/* 音樂與音效：一顆開關（整台電腦記住，預設關）；首頁開著時播背景音樂 */
+import('./core/audio.js').then(async({sfx})=>{
+  const mu=await import('./core/home-music.js');
+  const lab=()=>{ $('b-snd').textContent=sfx.enabled?'🔊 音樂':'🔇 音樂'; };
+  $('b-snd').addEventListener('click',()=>{ sfx.toggle(); lab(); if(sfx.enabled){ sfx.play('click'); mu.musicStart(); } else mu.musicStop(); });
+  lab(); mu.musicAuto();
+}).catch(()=>{});
+$('b-login').addEventListener('click',()=>mountLogin(true));
 
 /* 動態背景：載入失敗（舊電腦沒有 WebGL）就算了，首頁照常可用 */
 import('./core/home-bg.js').then(m=>m.startHomeBg(document.getElementById('bg'))).catch(()=>{});
