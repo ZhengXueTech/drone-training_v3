@@ -14,6 +14,7 @@
    教學：同一台電腦前 3 次起槳顯示大提示（含動畫），之後縮小；首頁「換下一位玩家」清 nd.armCount。
    關卡不想要起槳：在 import input.js 之前設 globalThis.__ndArmOff=true。
    關卡要自訂「在不在地上」（例如高樓陽台停機墊）：armHub.groundFn=(drone)=>true/false。 */
+import * as THREE from 'three';
 import { sfx } from './audio.js';
 
 const KEY='nd.armCount', BIG_N=3, GEST_T=1.0;   // 手勢要扳住 1 秒（11-29 老師：0.5 秒太短，馬達一轉、手還扳著，機頭就被轉歪）
@@ -25,6 +26,7 @@ const count=()=>{ try{ return +localStorage.getItem(KEY)||0; }catch{ return 0; }
 class Seat{
   constructor(hub,key,label){ this.hub=hub; this.key=key; this.label=label;
     this.armed=false; this.armedOnce=false; this.drone=null; this._g=0; this._gLock=false; this._relLock=false;
+    this._needDrop=true;
     this._swPrev=null; this._swBlock=false; this._kb=false; this._click=false; this._yFree=false; this._spin=0; this.m='kb'; this._lastT=0; }
   airborne(){ const d=this.drone; if(!d)return null;
     if(this.hub.groundFn)return !this.hub.groundFn(d);
@@ -32,7 +34,7 @@ class Seat{
   /* drone.reset() 時呼叫。只有「新的一局」才回到停槳：上次起槳之後有開過選單（開始畫面、結算、暫停）＝新的一局；
      遊戲中途的重新放置（穿環特訓每一球、降落練習每一回合、撞到後重生）沒有經過選單 → 維持起槳，不用每次重來 */
   reset(){ if(this.armedOnce&&!(this.hub._modalT>this._armT))return;
-    this.armed=false; this.armedOnce=false; this._relLock=false; this._g=0; this._swBlock=this._swPrev===true; }
+    this.armed=false; this.armedOnce=false; this._relLock=false; this._needDrop=true; this._g=0; this._swBlock=this._swPrev===true; }
   _set(v,air){
     if(this.armed===v)return; this.armed=v; if(v){ this.armedOnce=true; this._armT=performance.now(); }
     if(v){ try{ localStorage.setItem(KEY,String(count()+1)); }catch{} }
@@ -210,9 +212,34 @@ export const armHub={
 export function armPhysics(drone,input,dt){
   const s=input&&input._arm; if(!s)return false;
   if(s.drone!==drone){ s.drone=drone; drone._armSeat=s; }
+  if(s._needDrop&&!s.armedOnce){ s._needDrop=false; dropToGround(drone); }
   if(s.armed)return false;
   if(s.armedOnce&&s.airborne()){ drone.vel.y-=9.8*dt; drone.vel.x*=Math.pow(0.7,dt); drone.vel.z*=Math.pow(0.7,dt); drone.pos.addScaledVector(drone.vel,dt);
     const g=drone.groundY??0.15; if(drone.pos.y<g){ drone.pos.y=g; drone.vel.set(0,0,0); } return true; }
   drone.vel.set(0,0,0); return true;
 }
 export function armReset(drone){ if(drone&&drone._armSeat)drone._armSeat.reset(); }
+
+/* 2026-11-29 老師：「有起槳，所有飛機啟動時應該貼地」——原本很多關出生點在半空中，無定高時一拉油門就整台掉下去。
+   新的一局開始（還沒起槳）時，從出生點往正下方找地面（場景裡第一個實心的面：地板、地形、停機墊、屋頂），把飛機放上去。
+   略過：看不見的、線、點、文字標籤、半透明區域（懸停圈、穿環門）、斜面、飛機自己（位置跟 drone.pos 一樣的那組模型）。 */
+const _ray=new THREE.Raycaster(), _down=new THREE.Vector3(0,-1,0), _o=new THREE.Vector3();
+function solid(o){
+  if(!o.isMesh||o.isSprite||o.isInstancedMesh&&!o.count)return false;
+  for(let p=o;p;p=p.parent)if(p.visible===false)return false;
+  const ms=Array.isArray(o.material)?o.material:[o.material];
+  return ms.some(m=>m&&!(m.transparent&&(m.opacity??1)<0.35)&&m.visible!==false&&!m.wireframe);
+}
+export function dropToGround(drone){
+  const g0=drone.groundY??0.15, eng=globalThis.__ndEngine;
+  let y=g0;
+  if(eng&&eng.scene){
+    _o.copy(drone.pos); _o.y+=0.05; _ray.set(_o,_down); _ray.far=300;
+    const hits=_ray.intersectObjects(eng.scene.children,true);
+    const root=o=>{ while(o.parent&&o.parent!==eng.scene)o=o.parent; return o; };
+    for(const h of hits){ if(h.distance<0.1)continue; if(!solid(h.object))continue;
+      const r=root(h.object); if(r.position.distanceTo(drone.pos)<0.05)continue;   // 飛機自己（關卡每幀把機體放在 drone.pos） if(h.face&&h.face.normal){ const n=h.face.normal.clone().transformDirection(h.object.matrixWorld); if(n.y<0.5)continue; }
+      y=Math.max(g0,h.point.y+((g0>0.05&&g0<1)?g0:0.3)); break; }   // 離地距離：飛機自己的貼地高度；地形關（minY 設很低）用 0.3 m，免得一開始就算碰撞
+  }
+  if(drone.pos.y>y+0.05){ drone.pos.y=y; drone.vel.set(0,0,0); if(drone.prevZ!=null)drone.prevZ=drone.pos.z; }
+}

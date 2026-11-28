@@ -14,6 +14,7 @@ import { settleAll } from './theme.js';   // v3
 
 export class Engine{
   constructor(canvas,opts={}){
+    globalThis.__ndEngine=this;   // core/arming.js（開局貼地）、core/charge-guide.js（充電站標籤）用
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true});
     this.renderer.setPixelRatio(Math.min(devicePixelRatio,opts.lowQuality?1.5:2));
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;

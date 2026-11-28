@@ -7,6 +7,7 @@
    85% 就斷電（限電規劃教學：資源有上限，不是取之不盡），預設 100 不填
    即維持原本行為，t04/t05/t06 既有呼叫方式完全不受影響。
    ============================================================ */
+import { chargeGuide } from '../charge-guide.js';   // 2026-11-29 充電站教學（標籤＋提示）
 export class BatterySystem{
   /* chargers: [{pos:Vector3, radius, rate, onceOnly, maxPct, used:false}] */
   constructor({start=100,drainPerSec=1.0,chargers=[]}={}){
@@ -14,6 +15,7 @@ export class BatterySystem{
     this.charging=false; this.empty=false;
   }
   update(dt,dronePos,simStarted){
+    try{ chargeGuide(this,dt,dronePos,simStarted); }catch{}
     if(!simStarted||this.empty)return;
     this.charging=false;
     for(const c of this.chargers){
