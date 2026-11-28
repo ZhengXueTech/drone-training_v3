@@ -14,8 +14,9 @@
    教學：同一台電腦前 3 次起槳顯示大提示（含動畫），之後縮小；首頁「換下一位玩家」清 nd.armCount。
    關卡不想要起槳：在 import input.js 之前設 globalThis.__ndArmOff=true。
    關卡要自訂「在不在地上」（例如高樓陽台停機墊）：armHub.groundFn=(drone)=>true/false。 */
-import * as THREE from 'three';
 import { sfx } from './audio.js';
+// three 只在關卡頁（有 importmap）動態載入：input.js 也被 pairing／精靈等沒有 importmap 的頁面引用，靜態 import 'three' 會讓那些頁面整個掛掉
+let THREE=null;
 
 const KEY='nd.armCount', BIG_N=3, GEST_T=1.0;   // 手勢要扳住 1 秒（11-29 老師：0.5 秒太短，馬達一轉、手還扳著，機頭就被轉歪）
 const NEUTRAL={throttle:-1,yaw:0,pitch:0,roll:0};
@@ -95,6 +96,7 @@ export const armHub={
     this.on=/\/levels\//.test(location.pathname)&&!globalThis.__ndArmOff;
     if(!this.on||this._built)return;
     this._built=true; this._build();
+    import('three').then(m=>{ THREE=m; }).catch(()=>{});
     addEventListener('keydown',e=>{ if(e.repeat)return; for(const s of this.seats.values()) if(s.kbCode===e.code&&s.m==='kb')s._kb=true; });
     globalThis.__ndArmWait=()=>this.waiting();
     globalThis.__ndArmHub=this;
@@ -223,7 +225,7 @@ export function armReset(drone){ if(drone&&drone._armSeat)drone._armSeat.reset()
 /* 2026-11-29 老師：「有起槳，所有飛機啟動時應該貼地」——原本很多關出生點在半空中，無定高時一拉油門就整台掉下去。
    新的一局開始（還沒起槳）時，從出生點往正下方找地面（場景裡第一個實心的面：地板、地形、停機墊、屋頂），把飛機放上去。
    略過：看不見的、線、點、文字標籤、半透明區域（懸停圈、穿環門）、斜面、飛機自己（位置跟 drone.pos 一樣的那組模型）。 */
-const _ray=new THREE.Raycaster(), _down=new THREE.Vector3(0,-1,0), _o=new THREE.Vector3();
+let _ray=null, _down=null, _o=null;
 function solid(o){
   if(!o.isMesh||o.isSprite||o.isInstancedMesh&&!o.count)return false;
   for(let p=o;p;p=p.parent)if(p.visible===false)return false;
@@ -233,9 +235,10 @@ function solid(o){
 export function dropToGround(drone){
   const g0=drone.groundY??0.15, eng=globalThis.__ndEngine;
   let y=g0;
-  if(eng&&eng.scene){
-    _o.copy(drone.pos); _o.y+=0.05; _ray.set(_o,_down); _ray.far=300;
-    const hits=_ray.intersectObjects(eng.scene.children,true);
+  if(THREE&&!_ray){ _ray=new THREE.Raycaster(); _down=new THREE.Vector3(0,-1,0); _o=new THREE.Vector3(); }
+  if(eng&&eng.scene&&_ray){
+    _o.copy(drone.pos); _o.y+=0.05; _ray.set(_o,_down); _ray.far=300; _ray.camera=eng.camera;   // 場景裡有文字標籤（Sprite）時一定要給 camera，不然會整個當掉（11-29 競速關畫面全黑）
+    let hits=[]; try{ hits=_ray.intersectObjects(eng.scene.children,true); }catch(e){ console.warn('[arming] 貼地偵測失敗，維持出生點',e); }
     const root=o=>{ while(o.parent&&o.parent!==eng.scene)o=o.parent; return o; };
     for(const h of hits){ if(h.distance<0.1)continue; if(!solid(h.object))continue;
       const r=root(h.object); if(r.position.distanceTo(drone.pos)<0.05)continue;   // 飛機自己（關卡每幀把機體放在 drone.pos） if(h.face&&h.face.normal){ const n=h.face.normal.clone().transformDirection(h.object.matrixWorld); if(n.y<0.5)continue; }
