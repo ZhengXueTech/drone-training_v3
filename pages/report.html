@@ -5,37 +5,39 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>📋</text></svg>">
-<title>newdrone｜學生進度報告</title>
+<title>NEWDRONE｜我的成績</title>
+<link rel="stylesheet" href="../core/v3-site.css">
 <style>
-  body{margin:0;background:#0a0f1a;color:#cfefff;font-family:'Share Tech Mono','Consolas',monospace;
+  /* 2026-11-29 改成 v3 網站樣式（顏色跟著首頁主題；字放大）；功能不動 */
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:inherit;
     min-height:100vh;padding:28px 16px 60px;box-sizing:border-box;}
   .wrap{max-width:880px;margin:0 auto;}
-  h1{font-size:22px;color:#00eeff;letter-spacing:2px;margin:0;}
+  h1{font-size:24px;color:var(--acc);letter-spacing:2px;margin:0;}
   .topline{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px;}
-  .toplabel{font-size:10px;color:#7aa3b8;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;}
+  .toplabel{font-size:13px;color:var(--sub);letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;}
   .btns{display:flex;gap:8px;flex-wrap:wrap;}
-  button,a.btn{background:#0b1626;color:#9fc3d8;border:1px solid rgba(0,238,255,.35);border-radius:8px;
-    font-size:11px;padding:8px 14px;font-family:inherit;cursor:pointer;text-decoration:none;display:inline-block;}
-  button:hover,a.btn:hover{background:#153a5e;color:#cfefff;}
-  button.primary{background:#0e2238;color:#00eeff;border-color:rgba(0,238,255,.6);}
+  button,a.btn{background:var(--card);color:var(--sub);border:1px solid var(--line);border-radius:12px;
+    font-size:14px;padding:8px 14px;font-family:inherit;cursor:pointer;text-decoration:none;display:inline-block;}
+  button:hover,a.btn:hover{background:var(--card2);color:var(--ink);}
+  button.primary{background:var(--card);color:var(--acc);border-color:var(--line);}
 
-  .idcard{background:#0b1626;border:1px solid rgba(0,238,255,.3);border-radius:10px;
-    padding:12px 16px;margin-bottom:18px;font-size:12px;display:flex;justify-content:space-between;
+  .idcard{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:12px 16px;margin-bottom:18px;font-size:15px;display:flex;justify-content:space-between;
     align-items:center;flex-wrap:wrap;gap:8px;}
   .idcard .warn{color:#facc15;}
 
   .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:20px;}
-  .card{background:#0b1626;border:1px solid rgba(0,238,255,.25);border-radius:12px;padding:14px 16px;text-align:center;}
-  .card .lbl{font-size:9px;color:#7aa3b8;text-transform:uppercase;letter-spacing:1.5px;}
-  .card .val{font-size:22px;font-weight:900;color:#fff;margin-top:4px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;text-align:center;}
+  .card .lbl{font-size:12px;color:var(--sub);text-transform:uppercase;letter-spacing:1.5px;}
+  .card .val{font-size:24px;font-weight:900;color:#fff;margin-top:4px;}
 
-  table{width:100%;border-collapse:collapse;background:#0b1626;border:1px solid rgba(0,238,255,.25);
-    border-radius:12px;overflow:hidden;font-size:12px;margin-bottom:20px;}
-  th{background:rgba(0,238,255,.08);color:#7aa3b8;font-size:9px;text-transform:uppercase;letter-spacing:1px;
+  table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);
+    border-radius:12px;overflow:hidden;font-size:15px;margin-bottom:20px;}
+  th{background:var(--line);color:var(--sub);font-size:12px;text-transform:uppercase;letter-spacing:1px;
     padding:9px 12px;text-align:left;}
-  td{padding:9px 12px;border-top:1px solid rgba(0,238,255,.12);}
-  .badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:10px;font-weight:700;}
-  .b0{background:rgba(100,116,139,.15);color:#7aa3b8;}
+  td{padding:9px 12px;border-top:1px solid var(--line);}
+  .badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:13px;font-weight:700;}
+  .b0{background:rgba(100,116,139,.15);color:var(--sub);}
   .b1{background:rgba(250,204,21,.12);color:#facc15;}
   .b2{background:rgba(74,222,128,.15);color:#4ade80;}
   .b3{background:rgba(74,222,128,.2);color:#4ade80;}
@@ -127,21 +129,22 @@
     .cert-page{max-width:none;margin:0;padding:0;}
     .cert-card{box-shadow:none;}
   }
+  body{font-family:system-ui,-apple-system,"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif!important}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="topline">
     <div>
-      <div class="toplabel">newdrone · Drone Pilot Training</div>
-      <h1>📋 學生進度報告</h1>
+      <div class="toplabel">NEWDRONE v3 · 我的成績</div>
+      <h1>📊 我的成績</h1>
     </div>
     <div class="btns no-print">
       <button class="primary" id="btn-print">🖨️ 列印／存 PDF</button>
       <button id="btn-json">📋 複製 JSON</button>
       <button id="btn-csv">📊 匯出 CSV</button>
       <button id="btn-cert">🏅 我的飛行證書</button>
-      <a class="btn" href="../index.html">← 返回入口</a>
+      <a class="btn" href="../index.html">← 回首頁</a>
     </div>
   </div>
 
@@ -160,8 +163,8 @@
     <tbody id="tbody"></tbody>
   </table>
 
-  <div class="sect no-print">
-    <h2>🔑 提交代碼（DPT v2）</h2>
+  <details class="no-print"><summary>📮 沒有雲端的學校用：產生成績代碼（DPT）</summary><div class="sect" style="margin:0 16px 16px">
+    <h2>🔑 成績代碼（DPT v2）</h2>
     <p class="sub">代碼濃縮了目前進度，用來貼到 Google 表單提交、免打字回報。</p>
     <button class="primary" id="btn-gen">🔄 產生代碼</button>
     <div id="code-out">
@@ -170,22 +173,15 @@
         <button id="btn-copy">📋 複製代碼</button>
         <button id="btn-form">📮 開啟預填 Google 表單</button>
       </div>
-      <div class="compat-warn">
-        ⚠️ 這是 <b>DPT v2</b> 新格式代碼（開頭 <code>N2</code>），跟基本版沿用至今的
-        <code>decode.html</code>／Google試算表 GAS 腳本目前只看得懂 <b>v1</b>（8 碼、無版本標記）代碼——
-        v2 代碼在老師端解碼器升級前，貼進去會被判定「格式錯誤」。舊生用基本版產生的 v1 代碼不受影響、照樣能解。
-        如果現在就要正式跟學生收代碼，記得先請人（或請 Claude）把 <code>decode.html</code>／GAS 腳本
-        升級成看得懂 v2；不急的話，目前先用上面的「複製 JSON」或「匯出 CSV」照樣能拿到完整成績。
-      </div>
     </div>
-  </div>
+  </div></details>
 
   <details>
     <summary>🔍 原始 localStorage JSON</summary>
     <pre id="raw-json"></pre>
   </details>
 
-  <footer>NEWDRONE REPORT v2.0（DPT v2）</footer>
+  <footer>開發：新北市立中正國民中學 何政學教師｜推廣：新北市立中正國中自造教育及科技中心<br>授權：CC BY-NC-SA 4.0（作者自主開發，歡迎各校非商業使用）</footer>
 </div>
 
 <div class="cert-page" id="certificate">
@@ -213,6 +209,7 @@
 </div>
 
 <script type="module">
+import { applySiteTheme } from '../core/v3-site.js'; applySiteTheme();   // 2026-11-29 跟首頁同一個主題
 import { progress } from '../data/progress.js';
 import { LEVELS } from '../data/levels-manifest.js';
 import { encodeV2, tierFor, TIER_LABELS } from '../data/dpt.js';
@@ -230,13 +227,16 @@ function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 function renderIdCard(){
   const s=progress.student();
   const el=document.getElementById('idcard');
+  // 2026-11-29 v3 首頁已經沒有「輸入身分」：沒登入班級＝成績只存在這台電腦；要上傳到班級就去首頁「課堂」登入
+  let pend=0; try{ pend=(JSON.parse(localStorage.getItem('nd.cloud.queue')||'[]')||[]).length+(JSON.parse(localStorage.getItem('nd.local.queue')||'[]')||[]).length; }catch{}
+  const up=pend?`<span>☁ 還有 ${pend} 筆成績等待上傳（連上網路會自動補傳）</span>`:'';
   if(!s){
-    el.innerHTML=`<span class="warn">⚠ 尚未輸入身分</span><a class="btn" href="../index.html">前往 index 輸入身分</a>`;
+    el.innerHTML=`<span>💻 成績存在這台電腦（還沒登入班級）</span>${up}<a class="btn" href="../index.html#mode-class">到「課堂」登入班級</a>`;
     return;
   }
   const meta=[s.classId&&`${s.classId} 班`,s.seat&&`座號 ${s.seat}`].filter(Boolean).join('　');
-  el.innerHTML=`<span>👤 <b>${esc(s.name)}</b>${meta?'　'+esc(meta):''}</span>
-    <span style="color:#7aa3b8">匯出時間：${new Date().toLocaleString('zh-TW')}</span>`;
+  el.innerHTML=`<span>👤 <b>${esc(s.name)}</b>${meta?'　'+esc(meta):''}</span>${up}
+    <span style="color:var(--sub)">匯出時間：${new Date().toLocaleString('zh-TW')}</span>`;
 }
 
 function collect(){

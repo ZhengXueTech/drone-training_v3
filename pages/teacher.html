@@ -6,57 +6,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>🧑‍🏫</text></svg>">
 <title>newdrone｜教師端 DPT 解碼器</title>
+<link rel="stylesheet" href="../core/v3-site.css">
 <style>
-  body{margin:0;background:#0a0f1a;color:#cfefff;font-family:'Share Tech Mono','Consolas',monospace;
+  /* 2026-11-29 改成 v3 網站樣式（顏色跟著首頁主題；字放大）；功能不動 */
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:inherit;
     min-height:100vh;padding:28px 16px 60px;box-sizing:border-box;}
   .wrap{max-width:960px;margin:0 auto;}
-  h1{font-size:22px;color:#00eeff;letter-spacing:2px;margin:0;}
+  h1{font-size:24px;color:var(--acc);letter-spacing:2px;margin:0;}
   .topline{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:18px;}
-  .toplabel{font-size:10px;color:#7aa3b8;letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;}
-  button,a.btn{background:#0b1626;color:#9fc3d8;border:1px solid rgba(0,238,255,.35);border-radius:8px;
-    font-size:11px;padding:8px 14px;font-family:inherit;cursor:pointer;text-decoration:none;display:inline-block;}
-  button:hover,a.btn:hover{background:#153a5e;color:#cfefff;}
-  button.primary{background:#0e2238;color:#00eeff;border-color:rgba(0,238,255,.6);}
+  .toplabel{font-size:13px;color:var(--sub);letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;}
+  button,a.btn{background:var(--card);color:var(--sub);border:1px solid var(--line);border-radius:12px;
+    font-size:14px;padding:8px 14px;font-family:inherit;cursor:pointer;text-decoration:none;display:inline-block;}
+  button:hover,a.btn:hover{background:var(--card2);color:var(--ink);}
+  button.primary{background:var(--card);color:var(--acc);border-color:var(--line);}
 
-  .sect{background:#0b1626;border:1px solid rgba(0,238,255,.35);border-radius:14px;padding:18px 20px;margin-bottom:20px;}
-  .sect h2{font-size:13px;color:#00eeff;margin:0 0 4px;letter-spacing:1px;}
-  .sect .sub{font-size:11px;color:#7aa3b8;margin:0 0 14px;line-height:1.7;}
+  .sect{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:20px;}
+  .sect h2{font-size:16px;color:var(--acc);margin:0 0 4px;letter-spacing:1px;}
+  .sect .sub{font-size:14px;color:var(--sub);margin:0 0 14px;line-height:1.7;}
 
-  input,textarea{width:100%;box-sizing:border-box;background:#050a12;border:1px solid rgba(0,238,255,.35);
-    border-radius:7px;padding:9px 11px;color:#cfefff;font-family:inherit;font-size:13px;}
-  input:focus,textarea:focus{outline:none;border-color:#00eeff;}
+  input,textarea{width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--line);
+    border-radius:7px;padding:9px 11px;color:var(--ink);font-family:inherit;font-size:16px;}
+  input:focus,textarea:focus{outline:none;border-color:var(--acc);}
   .row{display:flex;gap:8px;margin-bottom:10px;}
   .row input{flex:1;}
 
-  #single-result{margin-top:14px;font-size:12px;}
+  #single-result{margin-top:14px;font-size:15px;}
   .err{color:#ff8a8a;font-weight:700;}
   .taglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin-top:10px;}
-  .tagitem{display:flex;gap:8px;align-items:center;padding:5px 8px;background:#050a12;border-radius:6px;font-size:11px;}
-  .dot-done{color:#4ade80;} .dot-part{color:#facc15;} .dot-none{color:#3b5c7a;}
+  .tagitem{display:flex;gap:8px;align-items:center;padding:5px 8px;background:var(--card);border-radius:6px;font-size:14px;}
+  .dot-done{color:#4ade80;} .dot-part{color:#facc15;} .dot-none{color:var(--sub);}
 
   .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:16px;}
-  .card{background:#050a12;border:1px solid rgba(0,238,255,.25);border-radius:10px;padding:10px 12px;text-align:center;}
-  .card .lbl{font-size:9px;color:#7aa3b8;text-transform:uppercase;}
-  .card .val{font-size:20px;font-weight:900;color:#fff;margin-top:2px;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;text-align:center;}
+  .card .lbl{font-size:12px;color:var(--sub);text-transform:uppercase;}
+  .card .val{font-size:22px;font-weight:900;color:#fff;margin-top:2px;}
   .card.warn .val{color:#facc15;}
 
-  table{width:100%;border-collapse:collapse;font-size:11px;}
-  th{background:rgba(0,238,255,.08);color:#7aa3b8;font-size:9px;text-transform:uppercase;
+  table{width:100%;border-collapse:collapse;font-size:14px;}
+  th{background:var(--line);color:var(--sub);font-size:12px;text-transform:uppercase;
     padding:7px 8px;text-align:left;position:sticky;top:0;}
-  td{padding:6px 8px;border-top:1px solid rgba(0,238,255,.12);}
+  td{padding:6px 8px;border-top:1px solid var(--line);}
   tr.flag td{background:rgba(250,204,21,.06);}
-  .tblwrap{overflow-x:auto;max-height:480px;overflow-y:auto;border:1px solid rgba(0,238,255,.2);border-radius:10px;}
+  .tblwrap{overflow-x:auto;max-height:480px;overflow-y:auto;border:1px solid var(--line);border-radius:16px;}
   .status-ok{color:#4ade80;} .status-flag{color:#facc15;} .status-err{color:#ff8a8a;}
-  .dot{font-size:13px;}
+  .dot{font-size:16px;}
 
-  details{background:#050a12;border:1px solid rgba(100,116,139,.25);border-radius:10px;}
-  summary{padding:12px 16px;font-size:11px;color:#7aa3b8;cursor:pointer;}
-  pre{margin:0;padding:0 16px 14px;font-size:10px;color:#9fc3d8;overflow-x:auto;line-height:1.6;}
+  details{background:var(--card);border:1px solid rgba(100,116,139,.25);border-radius:16px;}
+  summary{padding:12px 16px;font-size:14px;color:var(--sub);cursor:pointer;}
+  pre{margin:0;padding:0 16px 14px;font-size:13px;color:var(--sub);overflow-x:auto;line-height:1.6;}
   code.inline{color:#facc15;}
-  .compat-note{margin-top:10px;font-size:10.5px;color:#7aa3b8;line-height:1.7;background:rgba(0,238,255,.05);
-    border:1px solid rgba(0,238,255,.2);border-radius:8px;padding:10px 12px;}
+  .compat-note{margin-top:10px;font-size:13.5px;color:var(--sub);line-height:1.7;background:var(--line);
+    border:1px solid var(--line);border-radius:18px;padding:10px 12px;}
 
-  footer{text-align:center;font-size:10px;color:#3b5c7a;margin-top:30px;}
+  footer{text-align:center;font-size:13px;color:var(--sub);margin-top:30px;}
+  body{font-family:system-ui,-apple-system,"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif!important}
 </style>
 </head>
 <body>
@@ -66,7 +69,7 @@
       <div class="toplabel">newdrone · Teacher Tool</div>
       <h1>🧑‍🏫 DPT 代碼解析器</h1>
     </div>
-    <a class="btn" href="../index.html">← 返回入口</a>
+    <a class="btn" href="about.html">← 回關於</a>
   </div>
 
   <div class="sect">
@@ -125,10 +128,11 @@
     <pre id="raw-json"></pre>
   </details>
 
-  <footer>NEWDRONE TEACHER v1.0（DPT v1/v2 相容）</footer>
+  <footer>開發：新北市立中正國民中學 何政學教師｜推廣：新北市立中正國中自造教育及科技中心<br>授權：CC BY-NC-SA 4.0（作者自主開發，歡迎各校非商業使用）</footer>
 </div>
 
 <script type="module">
+import { applySiteTheme } from '../core/v3-site.js'; applySiteTheme();   // 2026-11-29 跟首頁同一個主題
 import { LEVELS } from '../data/levels-manifest.js';
 import { decodeAny, TIER_LABELS } from '../data/dpt.js';
 

@@ -127,6 +127,10 @@
   .cc{font:inherit;text-align:left;cursor:pointer;display:flex;flex-direction:column;gap:4px;padding:16px 18px;border-radius:18px;background:var(--card2);border:2px solid var(--line);color:var(--ink);text-decoration:none}
   .cc:hover,.cc:focus{border-color:#60a5fa}
   .cc .ci{font-size:26px} .cc b{font-size:18px} .cc small{font-size:13px;color:var(--sub);line-height:1.5}
+  .cc.static{cursor:default;opacity:.85} .cc.static:hover{border-color:var(--line)}
+  .stagewrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;align-items:start}
+  .stage .cgrid{grid-template-columns:1fr}
+  .stage{display:flex;flex-direction:column;gap:8px} .stage h3{margin:0;font-size:15px;color:#60a5fa;letter-spacing:1px}
   @media (max-width:760px){ .modes{grid-template-columns:1fr 1fr 1fr} .reset{grid-column:1/-1;justify-self:end} .mode{flex-direction:column;text-align:center;gap:4px;padding:10px} .mode small{display:none} }
 </style>
 </head>
@@ -218,13 +222,19 @@
 <section class="sec" id="class">
   <div class="card" style="gap:16px">
     <div class="head"><div><div class="kicker">課堂</div><h2>全班一起來</h2></div><span class="st">一台電腦投影、輪流上場；成績進班級排行榜</span></div>
-    <div class="cgrid">
-      <a class="cc" href="pages/pk-turn.html"><span class="ci">🔁</span><b>輪流挑戰賽</b><small>一支搖桿輪流上場，同一關比分數，適合上課投影。</small></a>
-      <a class="cc" href="pages/leaderboard.html"><span class="ci">🏆</span><b>班級排行榜</b><small>看全班的成績排名。</small></a>
-      <button class="cc" id="b-login" type="button"><span class="ci">☁</span><b>班級登入</b><small>用老師給的班級代碼登入，成績會上傳到班級。</small></button>
-      <a class="cc" href="pages/report.html"><span class="ci">📊</span><b>成績與上傳</b><small>這台電腦上的成績、還沒上傳的會在這裡補傳。</small></a>
+    <div class="stagewrap">
+    <div class="stage"><h3>① 上課前</h3><div class="cgrid">
+      <button class="cc" id="b-login" type="button"><span class="ci">☁</span><b>班級登入</b><small>用老師給的班級代碼登入，飛完的成績會自動上傳到班級。</small></button>
+    </div></div>
+    <div class="stage"><h3>② 上課中</h3><div class="cgrid">
+      <a class="cc" href="pages/pk-turn.html"><span class="ci">🔁</span><b>輪流挑戰賽</b><small>一支搖桿輪流上場，同一關比分數；投影用。</small></a>
+      <div class="cc static"><span class="ci">📺</span><b>現場排行榜</b><small>從老師後台按「📺 現場排行榜」打開，投影給全班看。</small></div>
+    </div></div>
+    <div class="stage"><h3>③ 下課後</h3><div class="cgrid">
+      <a class="cc" href="pages/leaderboard.html"><span class="ci">🏆</span><b>班級排行榜</b><small>登入班級的同學，每一關的最佳成績排名。</small></a>
       <a class="cc" href="pages/aim-sheet.html"><span class="ci">🖨</span><b>實體練習記錄單</b><small>九宮格定點射門的 A4 記錄單，實體場練習用。</small></a>
-      <a class="cc" href="pages/teacher.html"><span class="ci">👩‍🏫</span><b>老師專區</b><small>班級設定、成績總覽與教學資源。</small></a>
+    </div></div>
+    </div>
     </div>
   </div>
 </section>
