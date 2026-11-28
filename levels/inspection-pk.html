@@ -49,6 +49,7 @@ import { YawDrone, aiMoveWorld } from '../core/systems/yaw-drone.js';
 import { renderSplit } from '../core/camera.js';
 import { WindSystem } from '../core/systems/wind.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
+import { pkLook } from '../core/pk-look.js';   // 2026-11-29 每席選機體
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
 import { getLevel } from '../data/levels-manifest.js';
@@ -317,6 +318,7 @@ const meshes=[0,1].map(i=>{
   const m=buildDroneStyle('trainer-orb',{tint:TINTS[i],scale:1});
   m.castShadow=true; return m;
 });
+const LOOK=pkLook({act:ACT,meshes,tints:TINTS,sceneCode:'inspect-cam',labels:['P1','P2']});
 
 /* ── 分割畫面：C1 家族，沿用 -sinθ,-cosθ 公式，偏移距離取 6.5/3.0
    （介於 agri-pk 農田與 rescue-pk/bridge-pk 開放場地之間，見檔頭
@@ -508,7 +510,7 @@ function closeModal(){ document.querySelectorAll('.nd-modal').forEach(el=>el.rem
 
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false; playing=false;
-  startPanel(ui,{levelId:'inspection-pk',title:'🏢 情境體驗 · 建築外牆巡檢對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
+  startPanel(ui,{pkLook:LOOK,levelId:'inspection-pk',title:'🏢 情境體驗 · 建築外牆巡檢對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
     summary:'P1／P2 繞同一棟建築，飛到面板前<b>懸停</b>掃描，先完成的算誰的；橘色異常分數更高！',
     tags:['🛰 懸停掃描','🟧 異常加分','🔋 電量歸零停飛'],
     rules:`<p>P1／P2 圍繞同一棟建築巡檢，飛到面板前<strong>懸停</strong>

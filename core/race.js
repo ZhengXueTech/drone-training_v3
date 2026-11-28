@@ -355,7 +355,7 @@ let inJam=false, jamT=0, blackT=0, nextBlack=1.2;
 const delayBuf=[]; const DELAY=0.35;
 function jamUpdate(dt,p){
   // 延遲用的輸入紀錄（一直記，進干擾區才拿 0.35 秒前的）
-  delayBuf.push({t:raceT,throttle:p.throttle,yaw:p.yaw,pitch:p.pitch,roll:p.roll});
+  delayBuf.push({t:raceT,throttle:p.throttle,yaw:p.yaw,pitch:p.pitch,roll:p.roll,_arm:p._arm});
   while(delayBuf.length>2&&delayBuf[1].t<=raceT-DELAY)delayBuf.shift();
   const now=jamOn&&phase==='race'&&JAMS.some(j=>Math.hypot(drone.pos.x-j.x,drone.pos.z-j.z)<j.r);
   if(now!==inJam){ inJam=now; $jam.style.display=now?'block':'none'; if(!now){ $black.style.opacity=0; }

@@ -49,6 +49,7 @@ import { YawDrone, aiMoveWorld, blockImpact, tumbleStep } from '../core/systems/
 import { UI } from '../core/ui.js';
 import { renderSplit } from '../core/camera.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
+import { pkLook } from '../core/pk-look.js';   // 2026-11-29 每席選機體
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
 import { getLevel } from '../data/levels-manifest.js';
@@ -200,6 +201,7 @@ const meshes=[0,1].map(i=>{
   engine.scene.add(m);
   return m;
 });
+const LOOK=pkLook({act:ACT,meshes,tints:TINTS,sceneCode:null,labels:['守門','前鋒']});
 const PLAYER_SPAWN=new THREE.Vector3(0,GY,GZ-0.4);
 const STRIKER_SPAWN=new THREE.Vector3(0,GY,-HL+0.3);
 const gkDrone=new YawDrone({spawn:PLAYER_SPAWN,yaw:Math.PI,bounds:BOUNDS,phys:PHYS});
@@ -333,7 +335,7 @@ function seatDesc(){
 }
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false; playing=false;
-  startPanel(ui,{levelId:'goalkeeper-pk',title:'🥅 情境體驗 · 守門對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
+  startPanel(ui,{pkLook:LOOK,levelId:'goalkeeper-pk',title:'🥅 情境體驗 · 守門對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
     summary:'席 0＝<b>守門</b>、席 1＝<b>前鋒</b>：守門擋下超過一半就贏，反之前鋒贏！',
     tags:['🛡 一攻一守','🥅 穿過中心圈＝得分','💥 撞偏＝擋下'],
     rules:`<p>席 0＝<strong>守門</strong>（防守球門），席 1＝<strong>前鋒</strong>（衝鋒進攻）——

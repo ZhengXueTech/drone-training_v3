@@ -52,6 +52,7 @@ import { UI } from '../core/ui.js';
 import { renderSplit } from '../core/camera.js';
 import { buildBasicField } from '../core/world.js';
 import { buildDroneStyle, DRONE_STYLES } from '../core/drone-styles.js';
+import { pkLook } from '../core/pk-look.js';   // 2026-11-29 每席選機體
 import { WindSystem } from '../core/systems/wind.js';
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
@@ -134,6 +135,7 @@ const meshes=CENTERS.map((cx,i)=>{
   engine.scene.add(m);
   return m;
 });
+const LOOK=pkLook({act:ACT,meshes,tints:TINTS,sceneCode:null,labels:['P1','P2']});
 const drones=CENTERS.map((cx,i)=>new Drone({mode:'arcade',bounds:{x:BOUND,z:BOUND,y:14},
   spawn:new THREE.Vector3(cx,3.0,0)}));
 
@@ -239,7 +241,7 @@ function seatDesc(){
 }
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false; playing=false;
-  startPanel(ui,{levelId:'x-hover-pk',title:'🎯 情境體驗 · 懸停對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
+  startPanel(ui,{pkLook:LOOK,levelId:'x-hover-pk',title:'🎯 情境體驗 · 懸停對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
     summary:'P1／P2 各停在自己的圓圈上方，同一陣風、圈一起縮小，<b>比誰分數高</b>！',
     tags:['⏱ 60 秒','✅ 圈內 +10/秒','❌ 圈外 −20/秒'],
     rules:`<p>P1／P2 各自操控無人機停在自己那側地面圓圈正上方（並排放置，互不干擾）。

@@ -8,6 +8,7 @@ import { showKeys, keysVisible } from './keys-overlay.js';
 import { rewriteButtons, patchBackLinks } from './nav-flow.js';
 import { getHand, toggleHand, handLabel } from './hand.js';   // 2026-10-10 暫停選單切換美國手／日本手
 import { siteTheme } from './v3-site.js';   // v3：關卡面板跟著主題換樣式
+import { sfx } from './audio.js';   // 2026-11-29 暫停選單統一有「音效」開關
 import { YawHold } from './gp-hold.js';                          // 2026-10-06 左搖桿左右推住＝確認／返回（沒有 A、B 鍵的遙控器用）   // 2026-10-05 關卡動線（離開回原分頁、下一關）
 
 'use strict';
@@ -108,6 +109,7 @@ export class UI{
   constructor(input){
     ensureCSS();
     this.input=input;          // InputManager（pollMenu）
+    globalThis.__ndUI=this;    // core/arming.js：選單開著時不顯示起槳提示、不凍結時間
     this._focusBtns=[]; this._focusIdx=0;
     this._modal=null; this._navAdded=[]; this._hold=new YawHold();
     try{ patchBackLinks(); }catch{}
@@ -119,7 +121,7 @@ export class UI{
      不傳這個參數＝跟改動前完全一樣（既有暫停/結算等呼叫端零影響）。 */
   showModal({title,html='',buttons=[],align,summary,tags,rules,settings}){
     const keepFocus=this._keepFocus; this._keepFocus=null;
-    this.closeModal();
+    this.closeModal(); this.modalTitle=String(title||'');
     // 關卡動線：「返回入口」改成回原本的關卡分頁，結算多「下一關」，暫停多「回關卡列表／回首頁」（core/nav-flow.js）
     let navAdded=[]; try{ const r=rewriteButtons(title,buttons); buttons=r.buttons; navAdded=r.added; }catch{}
     // 暫停選單自動多一顆「🎮 按鍵圖」（有接手把才加）：全站共用，關卡不用各自寫
@@ -134,6 +136,12 @@ export class UI{
       const hb={id:'b-hand',label:'✋ '+handLabel()+'｜按一下切換',onClick:()=>{ toggleHand(); const b=document.getElementById('b-hand'); if(b)b.textContent='✋ '+handLabel()+'｜按一下切換'; }};
       const at=buttons.findIndex(b=>navAdded.includes(b.id)||b.id==='b-keys');   // 放在「回關卡列表／回首頁」前面
       buttons=at<0?[...buttons,hb]:[...buttons.slice(0,at),hb,...buttons.slice(at)];
+    }
+    // 2026-11-29 全站：暫停選單一定有「音效」開關（關卡自己有 b-audio 就不重複）；按一下切換、不關選單
+    if(/暫停/.test(title)&&!buttons.some(b=>b.id==='b-audio')){
+      const ab={id:'b-audio',label:'音效：'+(sfx.enabled?'開':'關'),onClick:()=>{ sfx.toggle(); sfx.play('click'); const b=document.getElementById('b-audio'); if(b)b.textContent='音效：'+(sfx.enabled?'開':'關'); }};
+      const at=buttons.findIndex(b=>navAdded.includes(b.id)||b.id==='b-keys'||b.id==='b-hand');
+      buttons=at<0?[...buttons,ab]:[...buttons.slice(0,at),ab,...buttons.slice(at)];
     }
     if(summary!=null||settings)return this._showPanel({title,html,buttons,align,summary,tags,rules,settings:settings||[],navAdded,keepFocus});
     const bg=document.createElement('div');

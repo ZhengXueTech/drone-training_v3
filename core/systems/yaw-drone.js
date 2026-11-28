@@ -20,6 +20,7 @@
 import * as THREE from 'three';
 import { rollGroundEffect, dampInput, triggerAnomaly as _triggerAnomaly } from './anomaly.js';
 import { bump } from '../feedback.js';
+import { armPhysics, armReset } from '../arming.js';   // 2026-11-29 起槳／停槳
 
 /* 預設物理參數（沿 soccer.js SOCCER_PHYS 原值）；關卡可整包覆寫某幾項，
    例如 exp-goalkeeper 用 PITCHMAX:18、DRAG_PER_SEC:Math.pow(0.92,60)、
@@ -49,6 +50,7 @@ export class YawDrone{
     this.anomalyT=0; this._geArmed=false; this._frozenInput=null;
   }
   reset(spawn,yaw=0){
+    armReset(this);
     if(spawn)this.pos.copy(spawn);
     this.vel.set(0,0,0); this.yaw=yaw; this.prevZ=this.pos.z;
     this.anomalyT=0; this._geArmed=false; this._frozenInput=null;
@@ -62,6 +64,8 @@ export class YawDrone{
      this.noHold＝true：拿掉定高，油門 ≤0＝無推力往下掉（同角度模式／足球專家）
      this.gearMul ：二檔水平推力倍率（1.5） */
   step(dt,ctl,SF=1){
+    this.groundY=this.bounds.minY+this.bounds.BR;
+    if(armPhysics(this,ctl,dt))return;   // 停槳：地上不動、空中自由落下
     const P=this.phys;
     this._ctl=ctl;   // 2026-11-19 撞擊回饋（core/feedback.js）
     rollGroundEffect(this,this.pos.y-this.bounds.minY,this.vel.y);

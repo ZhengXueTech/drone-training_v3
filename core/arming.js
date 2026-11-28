@@ -1,180 +1,218 @@
 /* core/arming.js — 起槳／停槳（2026-11-28 老師：模擬器沒有起槳停槳，也沒有教學；擺攤時每個人都會遇到）
+   v2（11-29）：全站自動套用——關卡不用各自寫：
+     ・input.js 的 player(n)／playerFor(ctl) 回傳前經過 armHub.filter()：停槳時只剩「油門最低、其他歸零」
+     ・physics.js Drone.update／soccer.js SoccerDrone.step／yaw-drone.js YawDrone.step 呼叫 armPhysics()：
+       記下是哪一台（判斷在地上還是空中）、空中停槳＝自由落下；drone.reset() 呼叫 armReset() 回到停槳
+     ・engine.js：玩家的飛機 reset 之後、還沒起槳前，整個關卡時間凍住（AI 不動、計時不走、倒數不跑）
+       ＝「起槳是準備，不是開始」；多人時要每一席都起槳過才開始
    規則（照實機 Betaflight／天芎／Balkin v3）：
-     ・起槳前馬達不轉，飛不起來
-     ・起槳時油門要在最低（遙控器）／不能推油門（手把、鍵盤）
+     ・起槳前馬達不轉，飛不起來；起槳時油門要在最低（遙控器）／不能推油門（手把、鍵盤）
      ・空中停槳＝馬達停，直接掉下來（安全教育）；手勢／按鍵在空中不接受停槳，只有撥桿可以
-   起槳方式優先順序：
-     1. 遙控器有指派「起槳撥桿」（搖桿精靈 fn:'arm'）→ 撥桿，跟真機一樣
-     2. 沒有撥桿 → 兩支搖桿往「下、內」扳住，畫面風扇轉起來（約 1 秒）就放開（CSC 手勢；下、外 也可以）
-     3. 標準手把另有 Y 鍵；鍵盤 E 鍵；觸控／滑鼠點畫面上的「起槳」鈕
-   教學：同一台電腦前 3 次起槳顯示大提示（含動畫），之後縮成角落小字；首頁「換下一位玩家」會重設。
-   用法（關卡）：
-     const arm=new Arming({input});
-     每幀：const p2=arm.tick(dt,p,{airborne}); → 用 p2 取代 p 給物理；arm.armed 判斷馬達有沒有在轉
-     arm.reset() 開新局（回到停槳）。arm.onChange=(armed,{air})=>{} 可選。 */
-import { gpCfgRead } from './input.js';
+     ・還在地上、沒推油門：轉向和前後左右沒作用（真機沒升力）
+   起槳方式：①搖桿精靈指派的「起槳撥桿」（fn:'arm'）②精靈指派的起槳按鈕 ③兩支搖桿往「下、內」扳住 1 秒
+     （風扇轉起來就放開；放開回中之前輸入不生效）④標準手把 Y（沒被其他功能占用）⑤鍵盤 E（第二組鍵盤 O）⑥畫面「起槳」鈕
+   教學：同一台電腦前 3 次起槳顯示大提示（含動畫），之後縮小；首頁「換下一位玩家」清 nd.armCount。
+   關卡不想要起槳：在 import input.js 之前設 globalThis.__ndArmOff=true。
+   關卡要自訂「在不在地上」（例如高樓陽台停機墊）：armHub.groundFn=(drone)=>true/false。 */
 import { sfx } from './audio.js';
 
-const KEY='nd.armCount', BIG_N=3, GEST_T=1.0;   // 手勢要扳住 1 秒（11-28 老師：0.5 秒太短，馬達一轉、手還扳著，機頭就被轉歪）
+const KEY='nd.armCount', BIG_N=3, GEST_T=1.0;   // 手勢要扳住 1 秒（11-29 老師：0.5 秒太短，馬達一轉、手還扳著，機頭就被轉歪）
 const NEUTRAL={throttle:-1,yaw:0,pitch:0,roll:0};
 const isRC=(gp,cfg)=>!!(cfg&&cfg.throttleType==='bottom')||/startrc|radiomaster|edgetx|opentx|frsky|jumper|tx16|boxer|zorro|pocket|rc /i.test(gp.id);
+const KB_NAME={KeyE:'E',KeyO:'O'};
+const count=()=>{ try{ return +localStorage.getItem(KEY)||0; }catch{ return 0; } };
 
-export class Arming{
-  constructor({input,ui=null,enabled=true}={}){
-    this.input=input; this.ui=ui; this.enabled=enabled; this.armed=!enabled;
-    this._g=0; this._gLock=false; this._swPrev=null; this._swBlock=false; this._warnT=0; this._kb=false; this._click=false; this._yFree=false;
-    this.onChange=null; this._build();
-    addEventListener('keydown',e=>{ if(e.code==='KeyE'&&!e.repeat)this._kb=true; });
-    globalThis.__ndArmed=this.armed;
+class Seat{
+  constructor(hub,key,label){ this.hub=hub; this.key=key; this.label=label;
+    this.armed=false; this.armedOnce=false; this.drone=null; this._g=0; this._gLock=false; this._relLock=false;
+    this._swPrev=null; this._swBlock=false; this._kb=false; this._click=false; this._yFree=false; this._spin=0; this.m='kb'; this._lastT=0; }
+  airborne(){ const d=this.drone; if(!d)return null;
+    if(this.hub.groundFn)return !this.hub.groundFn(d);
+    return d.pos.y>(d.groundY??0.15)+0.3; }
+  /* drone.reset() 時呼叫。只有「新的一局」才回到停槳：上次起槳之後有開過選單（開始畫面、結算、暫停）＝新的一局；
+     遊戲中途的重新放置（穿環特訓每一球、降落練習每一回合、撞到後重生）沒有經過選單 → 維持起槳，不用每次重來 */
+  reset(){ if(this.armedOnce&&!(this.hub._modalT>this._armT))return;
+    this.armed=false; this.armedOnce=false; this._relLock=false; this._g=0; this._swBlock=this._swPrev===true; }
+  _set(v,air){
+    if(this.armed===v)return; this.armed=v; if(v){ this.armedOnce=true; this._armT=performance.now(); }
+    if(v){ try{ localStorage.setItem(KEY,String(count()+1)); }catch{} }
+    this.hub._flash((this.hub.many?this.label+'：':'')+(v?(this._relLock?'🌀 馬達轉了！先放開搖桿，再推油門起飛':'🌀 已起槳　馬達怠速中，推油門起飛'):air?'⚠ 空中停槳！馬達停了，飛機直接掉下去':'🔒 已停槳'),!v&&air);
   }
-  count(){ try{ return +localStorage.getItem(KEY)||0; }catch{ return 0; } }
-  reset(){ this._set(false,false,true); this._swBlock=this._swPrev===true; }   // 撥桿還在「開」：要先撥回去再撥上來才算（跟 Betaflight 一樣）
-  /* 這一刻用哪一種方法起槳（教學文字依此） */
-  method(p){
-    const gp=this._gp(p);
-    if(gp){ const cfg=gpCfgRead(gp);
-      if(cfg?.axBtns?.find(b=>b.fn==='arm'))return 'switch';
-      return isRC(gp,cfg)?'rc':'pad'; }
-    return p.device==='touch'?'touch':'kb';
-  }
-  _gp(p){ if(p.device!=='gamepad')return null; return this.input.gamepads().find(g=>g.index===p.pad)||null; }
-  _set(v,air,silent){
-    if(this.armed===v)return; this.armed=v; globalThis.__ndArmed=v;
-    if(v&&!silent){ try{ localStorage.setItem(KEY,String(this.count()+1)); }catch{} }
-    this.onChange&&!silent&&this.onChange(v,{air});
-    if(!silent)this._flash(v?(this._relLock?'🌀 馬達轉了！先放開搖桿，再推油門起飛':'🌀 已起槳　馬達怠速中，推油門起飛'):air?'⚠ 空中停槳！馬達停了，飛機直接掉下去':'🔒 已停槳');
-  }
-  tick(dt,p,{airborne=false}={}){
-    globalThis.__ndAirborne=airborne;
-    if(!this.enabled){ this._ui(p,false); return p; }
-    const gp=this._gp(p), cfg=gp?gpCfgRead(gp):null, m=this.method(p);
-    const lowT=(m==='switch'||m==='rc')?p.throttle<-0.8:p.throttle<0.15;   // 遙控器油門不回中：要拉到最低；手把／鍵盤：沒推油門就好
-    let want=null;   // true=要起槳 false=要停槳
-    // 1. 撥桿（位置型：開＝起槳）
+  _warn(t){ if(this._wT>0)return; this._wT=2.5; this.hub._flash('⚠ '+(this.hub.many?this.label+'：':'')+t,true); }
+  _toggleWant(air){ if(!this.armed)return true; if(air){ this._warn('空中不能用按鍵停槳，先降落'); return null; } return false; }
+  tick(dt,p,gp,cfg,kbCode){
+    const input=this.hub.input, air=this.airborne();
+    const m=this.m=gp?(cfg?.axBtns?.find(b=>b.fn==='arm')?'switch':isRC(gp,cfg)?'rc':'pad'):(p.device==='touch'?'touch':'kb');
+    this.kbCode=kbCode; this._pad=gp?gp.index:null;
+    const lowT=(m==='switch'||m==='rc')?p.throttle<-0.8:p.throttle<0.15;
+    if(this.hub.modal()){ this._kb=false; this._click=false; this._g=0; this._spin=0; this.gesturing=false;   // 選單開著：按鍵是給選單的，不起槳也不停槳
+      return (!this.armed||this._relLock)?{...p,...NEUTRAL}:p; }
+    let want=null;
     if(m==='switch'){
       const ab=cfg.axBtns.find(b=>b.fn==='arm'), on=((gp.axes[ab.ax]??0)-(ab.mid??0))*(ab.on||1)>0.3;
-      if(this._swPrev===null)this._swPrev=on, this._swBlock=on;          // 開關卡一進來就在「開」：先撥回去
+      if(this._swPrev===null){ this._swPrev=on; this._swBlock=on; }
       if(!on){ this._swBlock=false; if(this.armed)want=false; }
       else if(!this.armed&&!this._swBlock){ if(lowT)want=true; else{ this._swBlock=true; this._warn('油門沒拉到最低，起槳被擋下來了。把起槳撥桿撥回去，油門拉到底，再撥一次'); } }
       this._swPrev=on;
     }
-    // 2. 手勢（所有搖桿都有效；撥桿那支也可以當備用）
     let gest=false;
     if(gp&&m!=='switch'){
-      const ax=n=>this.input.gpAxis(gp,n,cfg), t=ax('throttle'), y=ax('yaw'), pi=ax('pitch'), r=ax('roll');
-      // 2026-11-28 實測：手把搖桿是圓形框，扳到斜角時每一軸只有約 0.7（截圖 Y +69%），不可能兩軸都過 0.85。
-      // 改成看「扳得夠遠（長度 0.8 以上）＋方向在對的那一格」：左桿右下（或左下）、右桿左下（或右下），兩邊相反。
+      const ax=n=>input.gpAxis(gp,n,cfg), t=ax('throttle'), y=ax('yaw'), pi=ax('pitch'), r=ax('roll');
+      // 手把搖桿是圓形框，斜角每軸只有約 0.7（11-28 實測 +69%）→ 看「扳得夠遠＋方向在對的那一格」
       const L=Math.hypot(y,t), Rr=Math.hypot(r,pi), Q=0.4;
       gest=L>0.8&&Rr>0.8&&t<-Q&&pi<-Q&&((y>Q&&r<-Q)||(y<-Q&&r>Q));
       if(gest&&!this._gLock){ this._g+=dt; if(this._g>=GEST_T){ this._gLock=true; this._g=0;
-          if(!this.armed){ want=true; this._relLock=true; } else if(!airborne)want=false; else this._warn('空中不能用手勢停槳，先降落'); } }
+          if(!this.armed){ want=true; this._relLock=true; } else if(!air)want=false; else this._warn('空中不能用手勢停槳，先降落'); } }
       if(!gest){ this._g=0; if(Math.abs(y)<0.3&&Math.abs(r)<0.3)this._gLock=false; }
+      if(this._relLock&&Math.abs(y)<0.3&&Math.abs(r)<0.3&&Math.abs(pi)<0.3)this._relLock=false;
     }
-    // 2b. 搖桿精靈把「起槳」指派給一顆按鈕：按一下切換
-    if(gp&&Number.isInteger(cfg?.buttons?.arm)&&cfg.buttons.arm>=0){ if(this.input.gpBtnEdge(gp,cfg.buttons.arm))want=this._toggleWant(airborne,lowT); }
-    // 3. 標準手把 Y 鍵（b3 沒被其他功能占用時）
+    if(gp&&Number.isInteger(cfg?.buttons?.arm)&&cfg.buttons.arm>=0){ if(input.gpBtnEdge(gp,cfg.buttons.arm))want=this._toggleWant(air); }
     this._yFree=false;
     if(gp&&m==='pad'&&gp.mapping==='standard'){
       const used=Object.values(cfg?.buttons||{}).includes(3)||(cfg?.buttons&&cfg.buttons.arm>=0);
-      this._yFree=!used;
-      const e=this.input.gpBtnEdge(gp,3);
-      if(e&&!used) want=this._toggleWant(airborne,lowT);
+      this._yFree=!used; const e=input.gpBtnEdge(gp,3);
+      if(e&&!used)want=this._toggleWant(air);
     }
-    // 4. 鍵盤 E／畫面按鈕
-    if(this._kb||this._click){ this._kb=false; this._click=false; want=this._toggleWant(airborne,lowT); }
-    if(want===true&&!this.armed){ if(lowT||m==='switch')this._set(true,airborne); else this._warn(m==='kb'?'起槳時不要按 W（油門）':'起槳時不要推油門'); }
-    else if(want===false&&this.armed)this._set(false,airborne);
-    this._warnT=Math.max(0,this._warnT-dt);
-    this._spin=gest&&!this._gLock?Math.min(1,this._g/GEST_T):0;
-    // 手勢起槳後：搖桿還扳在角落 → 先不吃輸入，等放開（不然一起槳就被偏航／前後帶走）
-    if(this._relLock&&gp){ const ax=n=>this.input.gpAxis(gp,n,cfg);
-      if(Math.abs(ax('yaw'))<0.3&&Math.abs(ax('roll'))<0.3&&Math.abs(ax('pitch'))<0.3)this._relLock=false; }
+    if(this._kb||this._click){ this._kb=false; this._click=false; want=this._toggleWant(air); }
+    if(want===true&&!this.armed){ if(lowT||m==='switch')this._set(true,air); else{ this._relLock=false; this._warn(m==='kb'?'起槳時不要按油門（往上的鍵）':'起槳時不要推油門'); } }
+    else if(want===false&&this.armed)this._set(false,air);
     if(!this.armed)this._relLock=false;
-    this._ui(p,gest&&!this.armed,m);
-    this._hum(dt,p);
-    if(this.armed&&this._relLock)return {...p,...NEUTRAL};
-    // 還在地上、沒推油門：真機沒有升力，轉向和前後左右都沒有作用（只有油門能讓它離地）
-    if(this.armed&&!airborne&&p.throttle<0.2)return {...p,yaw:0,pitch:0,roll:0};
-    if(this.armed)return p;
-    // 停槳：馬達不轉＝沒有任何控制
-    return {...p,...NEUTRAL};
+    this._wT=Math.max(0,(this._wT||0)-dt);
+    this._spin=gest&&!this._gLock?Math.min(1,this._g/GEST_T):0;
+    this.gesturing=gest&&!this.armed;
+    if(!this.armed||this._relLock)return {...p,...NEUTRAL};
+    if(air===false&&p.throttle<0.2)return {...p,yaw:0,pitch:0,roll:0};
+    return p;
   }
-  _toggleWant(air,lowT){ if(!this.armed)return true; if(air){ this._warn('空中不能用按鍵停槳，先降落'); return null; } return false; }
-  _warn(t){ if(this._warnT>0)return; this._warnT=2.5; this._flash('⚠ '+t,true); }
+}
 
-  /* ── 畫面 ── */
+export const armHub={
+  on:false, input:null, seats:new Map(), groundFn:null, many:false,
+  init(input){
+    this.input=input;
+    this.on=/\/levels\//.test(location.pathname)&&!globalThis.__ndArmOff;
+    if(!this.on||this._built)return;
+    this._built=true; this._build();
+    addEventListener('keydown',e=>{ if(e.repeat)return; for(const s of this.seats.values()) if(s.kbCode===e.code&&s.m==='kb')s._kb=true; });
+    globalThis.__ndArmWait=()=>this.waiting();
+    globalThis.__ndArmHub=this;
+    const loop=()=>{ try{ this._frameUI(); }catch(e){ console.warn(e); } requestAnimationFrame(loop); }; requestAnimationFrame(loop);
+  },
+  /* player()／playerFor() 每次都會呼叫；同一幀同一席只算一次 */
+  filter(key,label,p,gp,cfg,kbCode){
+    if(!this.on||!p||p.device==='none'||p.device==='ai')return p;
+    let s=this.seats.get(key); if(!s){ s=new Seat(this,key,this._seatName(key)||label); this.seats.set(key,s); }
+    const f=this.input._frame;
+    if(s._f!==f){ s._f=f; const now=performance.now(), dt=s._lastT?Math.min(0.1,(now-s._lastT)/1000):0.016; s._lastT=now;
+      s._out=s.tick(dt,p,gp,cfg,kbCode); }
+    const o={...p,throttle:s._out.throttle,yaw:s._out.yaw,pitch:s._out.pitch,roll:s._out.roll};
+    Object.defineProperty(o,'_arm',{value:s,enumerable:true}); return o;
+  },
+  /* 多人關：用席位大廳的名字（P1、P2…）；找不到就用裝置名（手把1、鍵盤2） */
+  _seatName(key){ try{
+    const act=globalThis.__ndSeatAct||location.pathname.split('/').pop().replace(/\.html$/,''), list=JSON.parse(localStorage.getItem('nd.settings.seats.'+act)||'null');
+    if(!Array.isArray(list))return null;
+    const hit=list.find(x=>{ const c=x.controller||{}; return c.type==='gamepad'?key==='g'+c.gpIndex:c.type==='keyboard'?key==='k'+(c.layout||'KB1'):c.type==='touch'?key==='t'+(c.seat||0):false; });
+    return hit?(hit.label||hit.seat):null; }catch{ return null; } },
+  active(){ const now=performance.now(); return [...this.seats.values()].filter(s=>now-s._lastT<600).sort((a,b)=>a.label.localeCompare(b.label)); },
+  modal(){ return !!(globalThis.__ndUI&&globalThis.__ndUI.modalOpen); },
+  /* 玩家的飛機還沒起槳過（reset 之後）→ 關卡時間凍住 */
+  waiting(){ if(!this.on||this.modal())return false; const a=this.active().filter(s=>s.drone); return a.length>0&&a.some(s=>!s.armedOnce); },
+  primary(){ return this.active()[0]||[...this.seats.values()][0]||null; },
+
+  /* ── 畫面（全部席位共用一套） ── */
   _build(){
     const css=document.createElement('style');
-    css.textContent=`#nd-arm{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:60;pointer-events:none;text-align:center;
-      background:rgba(8,16,30,.9);color:#fff;font:600 17px system-ui,"Microsoft JhengHei",sans-serif;padding:14px 22px 16px;border-radius:16px;border:2px solid #ffb44a;max-width:min(92vw,520px)}
+    css.textContent=`#nd-arm{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:60;pointer-events:none;text-align:center;display:none;
+      background:rgba(8,16,30,.9);color:#fff;font:600 17px system-ui,"Microsoft JhengHei",sans-serif;padding:14px 22px 16px;border-radius:16px;border:2px solid #ffb44a;max-width:min(92vw,540px)}
       #nd-arm h3{margin:0 0 6px;font-size:24px;color:#ffd27a}#nd-arm .s{font-size:14px;color:#cdd6e4;font-weight:500;margin-top:6px}
-      #nd-arm svg{display:block;margin:8px auto 2px}
-      #nd-arm.small{left:auto;right:12px;top:auto;bottom:236px;transform:none;padding:6px 12px;font-size:14px;border-width:1px}
+      #nd-arm svg{display:block;margin:8px auto 2px}#nd-arm .seats{margin-top:8px;font-size:17px;display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+      #nd-arm.small{left:auto;right:12px;top:auto;bottom:240px;transform:none;padding:6px 12px;font-size:14px;border-width:1px}
       #nd-arm.small h3{font-size:15px;margin:0;display:inline}#nd-arm.small .d,#nd-arm.small svg,#nd-arm.small .s{display:none}
       #nd-arm-btn{pointer-events:auto;margin-top:8px;font:700 16px system-ui,"Microsoft JhengHei",sans-serif;padding:8px 18px;border-radius:999px;border:0;background:#ffb44a;color:#1a1200;cursor:pointer}
       #nd-arm.small #nd-arm-btn{margin:0 0 0 8px;padding:3px 10px;font-size:13px}
-      #nd-arm-st{position:fixed;right:12px;bottom:200px;z-index:59;pointer-events:none;font:600 13px system-ui,"Microsoft JhengHei",sans-serif;padding:4px 10px;border-radius:999px;background:rgba(8,16,30,.8);color:#fff;border:1px solid rgba(255,255,255,.35)}
-      #nd-arm-st .fan{display:inline-block;animation:ndFan .35s linear infinite}@keyframes ndFan{to{transform:rotate(360deg)}}
+      #nd-arm-row{position:fixed;right:12px;bottom:200px;z-index:59;display:none;gap:6px;align-items:center}
+      #nd-arm-st,#nd-snd{font:600 13px system-ui,"Microsoft JhengHei",sans-serif;padding:4px 10px;border-radius:999px;background:rgba(8,16,30,.8);color:#fff;border:1px solid rgba(255,255,255,.35)}
+      #nd-snd{pointer-events:auto;cursor:pointer}#nd-arm-st{pointer-events:none}
+      .nd-fan{display:inline-block;animation:ndFan .35s linear infinite}@keyframes ndFan{to{transform:rotate(360deg)}}
       #nd-arm .bar{height:8px;border-radius:4px;background:#33445e;margin:8px auto 0;width:200px;overflow:hidden}#nd-arm .bar i{display:block;height:100%;background:#ffb44a;width:0}
       #nd-arm-fl{position:fixed;left:50%;top:32%;transform:translateX(-50%);z-index:61;pointer-events:none;display:none;font:700 18px system-ui,"Microsoft JhengHei",sans-serif;padding:10px 18px;border-radius:12px;background:rgba(8,16,30,.92);color:#fff;border:1px solid rgba(255,255,255,.4)}
       @keyframes ndArmL{0%,15%{transform:translate(0,0)}45%,85%{transform:translate(var(--dx),14px)}100%{transform:translate(0,0)}}
       #nd-arm .knob{animation:ndArmL 2.4s ease-in-out infinite}`;
     document.head.appendChild(css);
-    const el=document.createElement('div'); el.id='nd-arm'; el.style.display='none'; document.body.appendChild(el); this._el=el;
-    const st=document.createElement('div'); st.id='nd-arm-st'; st.style.display='none'; document.body.appendChild(st); this._st=st;
-    const fl=document.createElement('div'); fl.id='nd-arm-fl'; document.body.appendChild(fl); this._fl=fl;
-    el.addEventListener('click',e=>{ if(e.target.id==='nd-arm-btn')this._click=true; });
-  }
-  _flash(t,warn){ const f=this._fl; f.textContent=t; f.style.borderColor=warn?'#ffb44a':'rgba(255,255,255,.4)'; f.style.display='block';
-    clearTimeout(this._flT); this._flT=setTimeout(()=>f.style.display='none',2600); }
-  _ui(p,gesturing,m){
-    const show=this.enabled&&!this.armed&&!(this.ui&&this.ui.modalOpen)&&!this.hidden;
-    this._st.style.display=this.enabled&&!this.hidden?'block':'none';
-    this._st.innerHTML=this.armed?'<span class="fan">✣</span> 已起槳':'🔒 停槳';
-    this._st.style.borderColor=this.armed?'#4ade80':'rgba(255,255,255,.35)';
-    if(!show){ this._el.style.display='none'; return; }
-    { const gp=this._gp(p); this._yName=gp&&/dualsense|dualshock|wireless controller|054c|playstation/i.test(gp.id)&&!/xbox/i.test(gp.id)?'△':'Y'; }
-    const big=this.count()<BIG_N, key=m+(big?'B':'S')+(gesturing?'g':'')+(this._yFree?'y':'');
+    const mk=(id,tag='div',par=document.body)=>{ const e=document.createElement(tag); e.id=id; par.appendChild(e); return e; };
+    this._el=mk('nd-arm'); this._row=mk('nd-arm-row'); this._snd=mk('nd-snd','button',this._row); this._st=mk('nd-arm-st','div',this._row); this._fl=mk('nd-arm-fl');
+    this._snd.type='button'; this._snd.title='音效開關（整台電腦記住）';
+    this._snd.addEventListener('click',()=>{ sfx.toggle(); sfx.play('click'); this._sndLabel(); });
+    this._el.addEventListener('click',e=>{ if(e.target.id==='nd-arm-btn'){ const s=this.active().find(x=>!x.armedOnce)||this.primary(); if(s)s._click=true; } });
+  },
+  _sndLabel(){ const t=sfx.enabled?'🔊':'🔇'; if(this._snd&&this._snd.textContent!==t)this._snd.textContent=t; },
+  _flash(t,warn){ const f=this._fl; if(!f)return; f.textContent=t; f.style.borderColor=warn?'#ffb44a':'rgba(255,255,255,.4)'; f.style.display='block';
+    clearTimeout(this._flT); this._flT=setTimeout(()=>f.style.display='none',2600); },
+  _frameUI(){
+    const act=this.active(), modal=this.modal();
+    if(modal&&!/暫停/.test(globalThis.__ndUI?.modalTitle||''))this._modalT=performance.now();   // 暫停不算新的一局
+    this.many=act.length>1;
+    globalThis.__ndArmed=act.some(s=>s.armed); globalThis.__ndAirborne=act.some(s=>s.airborne()===true);   // core/ui.js 暫停手勢：只在停槳／落地時有效
+    this._row.style.display=act.length&&!modal?'flex':'none';
+    this._sndLabel();
+    if(act.length){ const h=act.map(s=>(this.many?s.label+' ':'')+(s.armed?'<span class="nd-fan">✣</span> 已起槳':'🔒 停槳')).join('　'); if(this._stH!==h){ this._stH=h; this._st.innerHTML=h; } }
+    this._hum(act);
+    const wait=act.filter(s=>!s.armedOnce);
+    if(!wait.length||modal){ this._el.style.display='none'; this._key=null; return; }
+    const big=count()<BIG_N||this.many, s=wait[0], m=s.m, gest=act.some(x=>x.gesturing);
+    const key=[big,m,gest,s._yFree,s.kbCode,act.map(x=>x.label+(x.armed?1:0)).join('')].join('|');
     this._el.style.display='block';
-    if(this._key===key){ const b=this._el.querySelector('.bar i'); if(b)b.style.width=Math.round(this._spin*100)+'%'; return; } this._key=key;
-    this._el.className=big?'':'small';
+    if(this._key===key){ const b=this._el.querySelector('.bar i'); if(b)b.style.width=Math.round(Math.max(...act.map(x=>x._spin))*100)+'%'; return; }
+    this._key=key; this._el.className=big?'':'small';
+    const Y=this._yName(s), kb=KB_NAME[s.kbCode]||'E';
     const D={
       switch:['撥起「起槳撥桿」','油門先拉到最低，再撥起槳撥桿（真機也是這樣）。','sw'],
       rc:['兩支搖桿往「下、內」扳','油門拉到底，左桿往右下、右桿往左下扳住；看到風扇轉起來、聽到馬達聲（約 1 秒）就放開。','csc'],
-      pad:this._yFree?[`按 ${this._yName} 起槳`,'也可以：兩支搖桿都往「下、內」扳住，風扇轉起來（約 1 秒）就放開（跟遙控器一樣）。','csc']
-        :['兩支搖桿往「下、內」扳','左桿扳到右下角、右桿扳到左下角扳住，風扇轉起來（約 1 秒）就放開（'+this._yName+' 鍵已被搖桿設定用掉）。','csc'],
-      kb:['按 E 起槳','起槳時不要按 W（油門）。降落後再按一次 E＝停槳。',null],
-      touch:['點下面的「起槳」','起槳後馬達開始轉，才能推油門起飛。',null]}[m]||['起槳',''];
-    this._el.innerHTML=`<h3>🔒 先起槳</h3><div class="d">${gesturing?'<span class="fan" style="display:inline-block;animation:ndFan .5s linear infinite">✣</span> 馬達啟動中…繼續扳住':D[0]}</div>${gesturing?'<div class="bar"><i></i></div>':''}${big&&D[2]&&!gesturing?this._svg(D[2]):''}`
-      +`<div class="s">${D[1]}<br>降落後記得停槳；空中停槳飛機會直接掉下去。</div>`
-      +(m==='touch'||m==='kb'||!big?`<button id="nd-arm-btn" type="button">🔓 起槳</button>`:'');
-  }
+      pad:s._yFree?[`按 ${Y} 起槳`,'也可以：兩支搖桿都往「下、內」扳住，風扇轉起來（約 1 秒）就放開（跟遙控器一樣）。','csc']
+        :['兩支搖桿往「下、內」扳','左桿扳到右下角、右桿扳到左下角扳住，風扇轉起來（約 1 秒）就放開。','csc'],
+      kb:[`按 ${kb} 起槳`,`起槳時不要按油門（往上的鍵）。降落後再按一次 ${kb}＝停槳。`,null],
+      touch:['點下面的「起槳」','起槳後馬達開始轉，才能推油門起飛。',null]}[m];
+    const seats=`<div class="seats">${act.map(x=>`<span>${x.label} ${x.armed?'<span class="nd-fan">✣</span> 好了':'🔒 等待'}</span>`).join('')}</div>`
+      +`<div class="s">每一席都起槳後才開始。手把：Y 或兩支搖桿往下內扳住；鍵盤：第一組 E、第二組 O；遙控器：起槳撥桿或兩支搖桿往下內扳住。</div>`;
+    this._el.innerHTML=`<h3>🔒 先起槳${this.many?'，比賽才開始':''}</h3>`
+      +(this.many?'':`<div class="d">${gest?'<span class="nd-fan">✣</span> 馬達啟動中…繼續扳住':D[0]}</div>`)
+      +(gest?'<div class="bar"><i></i></div>':'')+(big&&!this.many&&D[2]&&!gest?this._svg(D[2]):'')
+      +(this.many?seats:`<div class="s">${D[1]}<br>起槳後才開始計時。降落後記得停槳；空中停槳飛機會直接掉下去。</div>`)
+      +(!this.many&&(m==='touch'||m==='kb'||!big)?`<button id="nd-arm-btn" type="button">🔓 起槳</button>`:'');
+  },
+  _yName(s){ const gp=s._pad==null?null:this.input.gamepads().find(g=>g.index===s._pad); return gp&&/dualsense|dualshock|wireless controller|054c|playstation/i.test(gp.id)&&!/xbox/i.test(gp.id)?'△':'Y'; },
   _svg(kind){
     if(kind==='sw')return `<svg width="120" height="70" viewBox="0 0 120 70"><rect x="10" y="10" width="100" height="50" rx="10" fill="#1d2a40" stroke="#8aa"/>
-      <rect x="54" y="18" width="12" height="34" rx="6" fill="#0b1220" stroke="#8aa"/><g class="knob" style="--dx:0px;animation-name:none"><circle cx="60" cy="26" r="7" fill="#ffb44a"/></g>
+      <rect x="54" y="18" width="12" height="34" rx="6" fill="#0b1220" stroke="#8aa"/><circle cx="60" cy="26" r="7" fill="#ffb44a"/>
       <text x="60" y="66" fill="#cdd6e4" font-size="10" text-anchor="middle">撥到「開」</text></svg>`;
     const stick=(cx,dx)=>`<circle cx="${cx}" cy="30" r="24" fill="#1d2a40" stroke="#8aa"/><line x1="${cx-24}" y1="30" x2="${cx+24}" y2="30" stroke="#33445e"/><line x1="${cx}" y1="6" x2="${cx}" y2="54" stroke="#33445e"/>
       <g class="knob" style="--dx:${dx}px"><circle cx="${cx}" cy="30" r="8" fill="#ffb44a"/></g>`;
     return `<svg width="170" height="66" viewBox="0 0 170 66">${stick(40,14)}${stick(130,-14)}</svg>`;
-  }
-  /* 馬達聲：手勢扳住時慢慢轉起來，起槳後怠速，推油門越高越尖；停槳就停（音效開關沿用 sfx.enabled） */
-  _hum(dt,p){
-    const want=this.enabled&&!this.hidden&&(this.armed||this._spin>0)&&sfx.enabled;
-    if(!want){ if(this._osc){ try{ this._gn.gain.setTargetAtTime(0,sfx.ctx.currentTime,0.08); }catch{} if(!this.armed&&!(this._spin>0)){ const o=this._osc; this._osc=null; setTimeout(()=>{ try{o.stop();}catch{} },400); } } return; }
+  },
+  /* 馬達聲：扳手勢時慢慢轉起來，起槳後怠速，推油門越高越尖；停槳就停（音效開關沿用 sfx.enabled，預設關） */
+  _hum(act){
+    const spin=Math.max(0,...act.map(s=>s._spin)), armed=act.filter(s=>s.armed);
+    const want=sfx.enabled&&!this.modal()&&(armed.length||spin>0);
+    if(!want){ if(this._osc){ try{ this._gn.gain.setTargetAtTime(0,sfx.ctx.currentTime,0.08); }catch{} const o=this._osc; this._osc=null; setTimeout(()=>{ try{o.stop();}catch{} },500); } return; }
     if(!this._osc){ if(!sfx._ensure())return; const c=sfx.ctx; this._osc=c.createOscillator(); this._osc.type='sawtooth';
       const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=900; this._gn=c.createGain(); this._gn.gain.value=0;
       this._osc.connect(f); f.connect(this._gn); this._gn.connect(c.destination); this._osc.start(); }
-    const c=sfx.ctx, th=this.armed?Math.max(0,p.throttle):0, k=this.armed?1:this._spin;
+    const c=sfx.ctx, th=Math.max(0,...armed.map(s=>Math.max(0,s._out?.throttle||0))), k=armed.length?1:spin;
     this._osc.frequency.setTargetAtTime(40+50*k+120*th,c.currentTime,0.05);
     this._gn.gain.setTargetAtTime(0.025*k+0.02*th,c.currentTime,0.05);
-  }
-  set hidden(v){ this._hid=v; if(v){ this._el.style.display='none'; this._st.style.display='none'; } }
-  get hidden(){ return !!this._hid; }
-}
+  },
+};
 
-/* 空中停槳：沒有推力，只剩重力（給一般 Drone 用；SoccerDrone 用 noHold＋油門 -1 就會自然掉） */
-export function freeFall(drone,dt,groundY=0.15){
-  drone.vel.y-=9.8*dt; drone.vel.x*=Math.pow(0.7,dt); drone.vel.z*=Math.pow(0.7,dt);
-  drone.pos.addScaledVector(drone.vel,dt);
-  if(drone.pos.y<groundY){ drone.pos.y=groundY; drone.vel.set(0,0,0); }
+/* 物理層共用：記下這台飛機屬於哪一席；停槳時回傳 true＝這一幀由這裡處理完（關卡原本的物理不跑）
+   ・還沒起槳過（剛 reset，含出生點就在空中的關卡）：原地不動
+   ・起槳過、在空中停槳：自由落下 */
+export function armPhysics(drone,input,dt){
+  const s=input&&input._arm; if(!s)return false;
+  if(s.drone!==drone){ s.drone=drone; drone._armSeat=s; }
+  if(s.armed)return false;
+  if(s.armedOnce&&s.airborne()){ drone.vel.y-=9.8*dt; drone.vel.x*=Math.pow(0.7,dt); drone.vel.z*=Math.pow(0.7,dt); drone.pos.addScaledVector(drone.vel,dt);
+    const g=drone.groundY??0.15; if(drone.pos.y<g){ drone.pos.y=g; drone.vel.set(0,0,0); } return true; }
+  drone.vel.set(0,0,0); return true;
 }
+export function armReset(drone){ if(drone&&drone._armSeat)drone._armSeat.reset(); }

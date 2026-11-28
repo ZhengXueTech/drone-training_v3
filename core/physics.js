@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { triggerAnomaly as _triggerAnomaly, rollGroundEffect, dampInput } from './systems/anomaly.js';
 import { bump } from './feedback.js';
+import { armPhysics, armReset } from './arming.js';   // 2026-11-29 起槳／停槳
 
 /* 物理常數表——全系統唯一來源。修改請附註原因（規劃書 5.1）。 */
 export const PHYS_CONST = {
@@ -76,6 +77,7 @@ export class Drone{
     this.anomalyT=0; this._geArmed=false; this._frozenInput=null;
   }
   reset(spawn){
+    armReset(this);
     if(spawn)this.pos.copy(spawn); else this.pos.set(0,1.5,0);
     this.vel.set(0,0,0); this.q.identity(); this.yaw=0;
     this.tilt.pitch=0; this.tilt.roll=0; this.flags.crashed=false;
@@ -87,6 +89,7 @@ export class Drone{
   /* input: {throttle,yaw,pitch,roll} ∈ [-1,1]；Model 2 慣例：pitch 推前=+1=機頭下壓前飛 */
   update(dt,input){
     const C=PHYS_CONST;
+    if(armPhysics(this,input,dt))return;   // 停槳：地上不動、空中自由落下
     // D 項：貼地（起飛爬升／降落下降中）才擲一次骰觸發。
     // [FIX] 2026-08-03 使用者修正：異常期間不是「輸入打折＋自動拉平」（那是
     // 飛控溫和接管的模型）——真實訊號異常是新指令送不到，機身維持異常

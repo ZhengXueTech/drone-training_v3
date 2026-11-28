@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { rollGroundEffect, dampInput, triggerAnomaly as _triggerAnomaly } from './anomaly.js';
 import { bump } from '../feedback.js';
 import { powerStep } from './power.js';
+import { armPhysics, armReset } from '../arming.js';   // 2026-11-29 起槳／停槳
 
 /* ── FAI F9A-B 場地常數（公尺）── */
 export const FIELD={
@@ -203,8 +204,10 @@ export class SoccerDrone{
     // 2026-08-03 新增：anomalyT／_geArmed／_frozenInput 見 systems/anomaly.js；
     // gear 是玩家自己切換的裝備設定，預設一檔（穩），reset() 不會把它重置掉（見下方）。
     this.anomalyT=0; this._geArmed=false; this._frozenInput=null; this.gear=1;
+    this.groundY=FIELD.BR;   // 起槳：判斷在地上還是空中
   }
   reset(){
+    armReset(this);
     this.pos.copy(SOCCER_STARTS[this.i]); this.vel.set(0,0,0);
     this.yaw=this.team===TA?0:Math.PI; this.prevZ=this.pos.z; this.spinV=0;
     this.mustReturn=false; this.aiState='stage'; this.aiT=Math.random()*1.5;
@@ -224,6 +227,7 @@ export class SoccerDrone{
      feel：見 SOCCER_FEEL；不傳＝原本手感。 */
   step(dt,ctl,SF=1,noHold=false,feel=null){
     const P=SOCCER_PHYS;
+    if(armPhysics(this,ctl,dt))return;   // 停槳：地上不動、空中自由落下
     this._ctl=ctl;   // 2026-11-19 記下輸入來源 → core/feedback.js 撞擊回饋（AI 不經過 step，所以沒有）
     rollGroundEffect(this,this.pos.y-FIELD.BR,this.vel.y);
     const inp=dampInput(this,ctl,dt);

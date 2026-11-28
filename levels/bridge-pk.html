@@ -49,6 +49,7 @@ import { YawDrone, aiMoveWorld } from '../core/systems/yaw-drone.js';
 import { renderSplit } from '../core/camera.js';
 import { WindSystem } from '../core/systems/wind.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
+import { pkLook } from '../core/pk-look.js';   // 2026-11-29 每席選機體
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
 import { getLevel } from '../data/levels-manifest.js';
@@ -358,6 +359,7 @@ const meshes=[0,1].map(i=>{
   const m=buildDroneStyle('trainer-orb',{tint:TINTS[i],scale:1});
   m.castShadow=true; return m;
 });
+const LOOK=pkLook({act:ACT,meshes,tints:TINTS,sceneCode:'bridge-probe',labels:['P1','P2']});
 
 /* ── 分割畫面：C1 家族，沿用 -sinθ,-cosθ 公式，偏移距離放大到適合
    ±50 公尺開放結構場地的量級（比 agri-pk/rescue-pk 都再大一些）。
@@ -538,7 +540,7 @@ function showIntro(){   // 2026-10-11 統一開始畫面格式：情境＋難度
   engine.simStarted=false; playing=false;
   try{ const v=localStorage.getItem('nd.scen.bridge-pk'); if(SCENARIOS[v])introScen=v; }catch{}
   const tierHint=t=>()=>{ const c=getCfg(introScen,t); return `${fmtTime(c.time)}・${windLabel(c.wind)}`; };
-  startPanel(ui,{levelId:'bridge-pk',title:'🌉 情境體驗 · 橋梁/電塔巡檢對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
+  startPanel(ui,{pkLook:LOOK,levelId:'bridge-pk',title:'🌉 情境體驗 · 橋梁/電塔巡檢對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
     summary:'P1／P2 一起巡檢同一座結構：飛到節點旁<b>懸停</b>掃描，先完成的算誰的，比誰完成得多！',
     tags:['🛰 懸停掃描','🚧 避開結構物','🔋 電量歸零停飛'],
     rules:`<p>P1／P2 在同一座結構共同巡檢，飛到節點附近<strong>懸停</strong>

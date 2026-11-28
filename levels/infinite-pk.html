@@ -50,6 +50,7 @@ import { renderSplit } from '../core/camera.js';
 import { buildBasicField, makeRing } from '../core/world.js';
 import { checkRingPass } from '../core/systems/scoring.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
+import { pkLook } from '../core/pk-look.js';   // 2026-11-29 每席選機體
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
 import { getLevel } from '../data/levels-manifest.js';
@@ -161,6 +162,7 @@ const meshes=[0,1].map(i=>{
   const m=buildDroneStyle('trainer-orb',{tint:TINTS[i],scale:1});
   m.castShadow=true; engine.scene.add(m); return m;
 });
+const LOOK=pkLook({act:ACT,meshes,tints:TINTS,sceneCode:'infinite-neon',labels:['P1','P2']});
 function flashDrone(i,hex){
   const glow=meshes[i]&&meshes[i].userData.spin;
   if(!glow||!glow.material||!glow.material.color)return;
@@ -368,7 +370,7 @@ function closeModal(){ document.querySelectorAll('.nd-modal').forEach(el=>el.rem
 
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false; playing=false;
-  startPanel(ui,{levelId:'infinite-pk',title:'🌀 情境體驗 · 無限穿環對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
+  startPanel(ui,{pkLook:LOOK,levelId:'infinite-pk',title:'🌀 情境體驗 · 無限穿環對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
     summary:'P1／P2 各自一條無限賽道，每 6 環地圖<b>重組</b>，時間到<b>比總分</b>！',
     tags:['🟢 穿環得分','💥 撞柱 −30','🚨 擦到巡邏機 −15'],
     rules:`<p>P1／P2 各自擁有一條獨立的無限賽道（並排放置，互不干擾），

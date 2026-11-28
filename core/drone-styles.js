@@ -518,6 +518,16 @@ export function buildDroneStyle(code,opts={}){
   return g;
 }
 
+/* 2026-11-29 PK 每席選機體：直接蓋情境專屬機（不看 nd3.taskDrone、不換成球機），palette＝配色編號 */
+export function buildSceneDrone(code,opts={}){
+  const def=DRONE_STYLES.find(s=>s.code===code); if(!def)return null;
+  const inner=def.build({...opts,showCargo:false});
+  let g=inner; if(def.noseAxis==='+z'){ g=new THREE.Group(); inner.rotation.y=Math.PI; g.add(inner); Object.assign(g.userData,inner.userData); }
+  g.userData.styleCode=code; return g;
+}
+/* 我的球機（不管關卡原本是什麼樣式） */
+export function buildMyBall(opts={}){ return v3Ball('trainer-orb',{...opts,scale:opts.scale??1}); }
+
 export function droneStyleGet(slot){
   try{
     if(slot){const v=localStorage.getItem(KEY+'.'+slot); if(v)return v;}

@@ -49,6 +49,7 @@ import { YawDrone, aiMoveWorld } from '../core/systems/yaw-drone.js';
 import { renderSplit } from '../core/camera.js';
 import { WindSystem } from '../core/systems/wind.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
+import { pkLook } from '../core/pk-look.js';   // 2026-11-29 每席選機體
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
 import { getLevel } from '../data/levels-manifest.js';
@@ -323,6 +324,7 @@ const meshes=[0,1].map(i=>{
   const m=buildDroneStyle('trainer-orb',{tint:TINTS[i],scale:1});
   m.castShadow=true; engine.scene.add(m); return m;
 });
+const LOOK=pkLook({act:ACT,meshes,tints:TINTS,sceneCode:'agri-sprayer',labels:['P1','P2']});
 
 /* ── 分割畫面：C1 家族，沿用 goalkeeper-pk 已驗證的原始 yaw、
    -sinθ,-cosθ 公式（不用 CameraRig，關卡自己控制分割鏡頭），只是
@@ -514,7 +516,7 @@ function closeModal(){ document.querySelectorAll('.nd-modal').forEach(el=>el.rem
 
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false; playing=false;
-  startPanel(ui,{levelId:'agri-pk',title:'🌾 情境體驗 · 農噴對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
+  startPanel(ui,{pkLook:LOOK,levelId:'agri-pk',title:'🌾 情境體驗 · 農噴對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
     summary:'P1／P2 搶同一片農田：飛低於 3 m <b>自動噴藥</b>，先噴到的格子算誰的，比誰佔得多！',
     tags:['🌱 40 格','⬇ 高度 &lt; 3 m','🔋💧 補給站回充'],
     rules:`<p>P1／P2 開農噴機搶同一片 8×5 農田，飛低於 3m 且藥水充足即

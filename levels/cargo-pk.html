@@ -49,6 +49,7 @@ import { Drone } from '../core/physics.js';
 import { renderSplit } from '../core/camera.js';
 import { buildBasicField, makeCompassLandmarks } from '../core/world.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
+import { pkLook } from '../core/pk-look.js';   // 2026-11-29 每席選機體
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
 import { getLevel } from '../data/levels-manifest.js';
@@ -146,6 +147,7 @@ const meshes=[0,1].map(i=>{
   const m=buildDroneStyle('trainer-orb',{tint:TINTS[i],scale:1});
   m.castShadow=true; engine.scene.add(m); return m;
 });
+const LOOK=pkLook({act:ACT,meshes,tints:TINTS,sceneCode:'cargo-lift',labels:['P1','P2']});
 /* 各自攜帶的貨物視覺（掛在各自機體下方，沿單人版手法） */
 const cargoCarries=[0,1].map((_,i)=>{
   const g=new THREE.Group();
@@ -351,7 +353,7 @@ function closeModal(){ document.querySelectorAll('.nd-modal').forEach(el=>el.rem
 
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false; playing=false;
-  startPanel(ui,{levelId:'cargo-pk',title:'📦 情境體驗 · 投遞對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
+  startPanel(ui,{pkLook:LOOK,levelId:'cargo-pk',title:'📦 情境體驗 · 投遞對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
     summary:'P1／P2 共用取貨點和 3 個落點，各送各的，<b>比總得分</b>！飛太快貨會掉。',
     tags:['⏱ 90 秒','📦 一輪 +200','✨ 無掉落 +100'],
     rules:`<p>P1／P2 共用同一個<strong>取貨點</strong>與<strong>3 個落點</strong>，各自獨立取貨→依序送達，

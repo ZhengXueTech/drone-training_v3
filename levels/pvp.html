@@ -80,7 +80,7 @@ import { progress } from '../data/progress.js';
 import { getLevel } from '../data/levels-manifest.js';
 import { seats as seatSvc } from '../data/seats.js';
 
-const ACT='soccer-pvp';
+const ACT='soccer-pvp'; globalThis.__ndSeatAct=ACT;   // core/arming.js 起槳提示用席位名字
 const LEVEL=getLevel(ACT);
 progress.migrateLegacy();
 const F=FIELD;

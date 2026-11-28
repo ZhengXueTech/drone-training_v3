@@ -368,7 +368,7 @@ engine.start(dt=>{
     let inp={throttle:0,yaw:0,pitch:0,roll:0};
     if(racing&&!p.finished){
       if(isAI(i))inp=aiInput(i);
-      else{ const c=seatList[i].controller; const ip=input.playerFor(c?.type==='touch'?{...c,seat:i}:c); inp={throttle:ip.throttle,yaw:ip.yaw,pitch:ip.pitch,roll:ip.roll};
+      else{ const c=seatList[i].controller; const ip=input.playerFor(c?.type==='touch'?{...c,seat:i}:c); inp={throttle:ip.throttle,yaw:ip.yaw,pitch:ip.pitch,roll:ip.roll,_arm:ip._arm};   // _arm：起槳（core/arming.js）
         const k=humans.indexOf(i); if(k>=0&&!ui.modalOpen){ if(ip.fnEdge('camCycle'))cyclePaneCam(k); if(ip.fnEdge('pilotCycle'))rigs[k].cyclePilot(); rigs[k].crouch=ip.btn('crouch'); } }
       // 干擾區：延遲 0.35 秒＋（真人）畫面雜訊
       p.delay.push({t:raceT,...inp}); while(p.delay.length>2&&p.delay[1].t<=raceT-0.35)p.delay.shift();

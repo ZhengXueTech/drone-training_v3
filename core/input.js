@@ -18,6 +18,7 @@
    ============================================================ */
 'use strict';
 import { getHand } from './hand.js';   // 2026-10-10 美國手／日本手（跟著飛手記）
+import { armHub } from './arming.js';   // 2026-11-29 起槳／停槳（全站自動套用）
 import { profileFor, profileToCfg, fetchFileProfiles, fetchCloudProfiles } from './controller-profiles.js';
 
 /* Phase 7（2026-10-04）：啟動時讀老師放進資料夾的搖桿設定檔；讀不到就當沒有 */
@@ -228,7 +229,9 @@ export class InputManager{
     this.backPauses=opts.backPauses!==false; this._backPrev=false;
     this._btnPrev={};          // 按鈕邊緣偵測
     this._menu={x:0,y:0,heldT:0,repT:0,armedX:true,armedY:true};
-    this.flightMode=()=>getHand();   // 2026-10-10：改成跟著飛手記（core/hand.js）；沒選過＝沿用舊的整台設定 droneSimFlightMode，再沒有＝美國手
+    this.flightMode=()=>getHand();
+    this._kbLayout=opts.kbLayout||'KB1';
+    armHub.init(this);   // 2026-10-10：改成跟著飛手記（core/hand.js）；沒選過＝沿用舊的整台設定 droneSimFlightMode，再沒有＝美國手
   }
   /* 取得（必要時建立）某個鍵盤佈局的來源；同一佈局重用同一個 KeyboardSource，
      避免重複掛 window 監聽。this.keyboard 預設就是 opts.kbLayout（多半是 KB1）。 */
@@ -418,7 +421,7 @@ export class InputManager{
         btnEdge:(idx)=>this.gpBtnEdge(gp,idx),
         fnEdge:(name)=>this.gpFnEdge(gp,name,cfg) };
       const sw=handSwapFor(cfg)||(!cfg&&getHand()==='1'); globalThis.__ndHandSwap=sw;   // hud 提示列依此改字
-      return handSwapFor(cfg)?_swapTP(o):o;
+      return armHub.filter('g'+gp.index,'手把'+(gp.index+1),handSwapFor(cfg)?_swapTP(o):o,gp,cfg);
     }
     if(n===0){
       const src=this.touch.active()&&!this.keyboard.active()?this.touch:this.keyboard;
@@ -426,7 +429,9 @@ export class InputManager{
       const o={ device:src===this.touch?'touch':'keyboard',
         throttle:a.throttle, yaw:a.yaw, pitch:a.pitch, roll:a.roll,
         btn:()=>false, btnEdge:()=>false };
-      return (src===this.touch&&getHand()==='1')?_swapTP(o):o;   // 日本手：觸控左桿上下＝前後、右桿上下＝油門
+      const kl=this._kbLayout;
+      return src===this.touch?armHub.filter('t0','觸控',getHand()==='1'?_swapTP(o):o)   // 日本手：觸控左桿上下＝前後、右桿上下＝油門
+        :armHub.filter('k'+kl,'鍵盤'+(kl==='KB2'?2:1),o,null,null,kl==='KB2'?'KeyO':'KeyE');
     }
     return { device:'none', throttle:0,yaw:0,pitch:0,roll:0, btn:()=>false, btnEdge:()=>false };
   }
@@ -445,25 +450,25 @@ export class InputManager{
       const gp=gps.find(g=>g.index===ctl.gpIndex);
       if(!gp) return none;
       const cfg=gpCfgRead(gp);
-      return { device:'gamepad', id:gp.id, pad:gp.index,
+      return armHub.filter('g'+gp.index,'手把'+(gp.index+1),{ device:'gamepad', id:gp.id, pad:gp.index,
         throttle:this.gpAxis(gp,'throttle',cfg), yaw:this.gpAxis(gp,'yaw',cfg),
         pitch:this.gpAxis(gp,'pitch',cfg), roll:this.gpAxis(gp,'roll',cfg),
         btn:(name)=>this.gpBtn(gp,name,cfg),
         btnEdge:(idx)=>this.gpBtnEdge(gp,idx),
-        fnEdge:(name)=>this.gpFnEdge(gp,name,cfg) };
+        fnEdge:(name)=>this.gpFnEdge(gp,name,cfg) },gp,cfg);
     }
     if(ctl.type==='keyboard'){
       const src=this._getKb(ctl.layout);
-      const a=src.axes;
-      return { device:'keyboard', throttle:a.throttle, yaw:a.yaw, pitch:a.pitch, roll:a.roll,
-        btn:()=>false, btnEdge:()=>false, fnEdge:()=>false };
+      const a=src.axes, kl=ctl.layout||'KB1';
+      return armHub.filter('k'+kl,'鍵盤'+(kl==='KB2'?2:1),{ device:'keyboard', throttle:a.throttle, yaw:a.yaw, pitch:a.pitch, roll:a.roll,
+        btn:()=>false, btnEdge:()=>false, fnEdge:()=>false },null,null,kl==='KB2'?'KeyO':'KeyE');
     }
     if(ctl.type==='touch'){
       // ctl.seat 未指定時＝0，沿用 hud.attachTouch(input) 掛上去的同一份雙虛擬搖桿
       // （單人模式行為完全不變）；多人分割畫面由 hud.attachTouchSeat() 依 ctl.seat 各自掛獨立來源。
       const a=this.touchSeat(ctl.seat||0).axes;
-      return { device:'touch', throttle:a.throttle, yaw:a.yaw, pitch:a.pitch, roll:a.roll,
-        btn:()=>false, btnEdge:()=>false, fnEdge:()=>false };
+      return armHub.filter('t'+(ctl.seat||0),'觸控'+((ctl.seat||0)+1),{ device:'touch', throttle:a.throttle, yaw:a.yaw, pitch:a.pitch, roll:a.roll,
+        btn:()=>false, btnEdge:()=>false, fnEdge:()=>false });
     }
     return none;
   }

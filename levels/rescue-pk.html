@@ -49,6 +49,7 @@ import { YawDrone, aiMoveWorld } from '../core/systems/yaw-drone.js';
 import { renderSplit } from '../core/camera.js';
 import { WindSystem } from '../core/systems/wind.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
+import { pkLook } from '../core/pk-look.js';   // 2026-11-29 每席選機體
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
 import { getLevel } from '../data/levels-manifest.js';
@@ -279,6 +280,7 @@ const meshes=[0,1].map(i=>{
   const m=buildDroneStyle('trainer-orb',{tint:TINTS[i],scale:1});
   m.castShadow=true; return m;
 });
+const LOOK=pkLook({act:ACT,meshes,tints:TINTS,sceneCode:'rescue-search',labels:['P1','P2']});
 
 /* ── 分割畫面：C1 家族，沿用 goalkeeper-pk／agri-pk 已驗證的原始 yaw、
    -sinθ,-cosθ 公式，偏移距離放大到適合 50×50 開放山地的量級（比
@@ -439,7 +441,7 @@ function closeModal(){ document.querySelectorAll('.nd-modal').forEach(el=>el.rem
 
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false; playing=false;
-  startPanel(ui,{levelId:'rescue-pk',title:'⛰️ 情境體驗 · 搜救對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
+  startPanel(ui,{pkLook:LOOK,levelId:'rescue-pk',title:'⛰️ 情境體驗 · 搜救對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
     summary:'P1／P2 在同一片山區搶找倖存者信標，先找到的算誰的，<b>比誰找得多</b>！',
     tags:['🔍 進入偵測範圍＝尋獲','⛰ 小心地形','🔋 電量歸零停飛'],
     rules:`<p>山難發生！P1／P2 在同一片山區搶搜同一組倖存者信標，飛到

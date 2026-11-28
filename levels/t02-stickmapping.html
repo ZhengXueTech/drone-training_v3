@@ -296,7 +296,7 @@ engine.start((dt,simStarted)=>{
     const stageName=STAGE_NAMES[Math.max(0,guide.idx)];
     /* 逐軸開放——這關的教學核心：非當前階段的軸向，輸入強制歸零，
        即使玩家手在動、搖桿有訊號，該階段也完全不生效。 */
-    const filtered={throttle:0,yaw:0,pitch:0,roll:0};
+    const filtered={throttle:0,yaw:0,pitch:0,roll:0,_arm:p._arm};   // _arm：起槳（core/arming.js）
     if(stageName==='throttle') filtered.throttle=p.throttle;
     else if(stageName==='yaw') filtered.yaw=p.yaw;
     else if(stageName==='pitch') filtered.pitch=p.pitch;

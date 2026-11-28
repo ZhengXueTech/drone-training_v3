@@ -49,6 +49,7 @@ import { Drone } from '../core/physics.js';
 import { renderSplit } from '../core/camera.js';
 import { buildBasicField, makeCompassLandmarks } from '../core/world.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
+import { pkLook } from '../core/pk-look.js';   // 2026-11-29 每席選機體
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
 import { getLevel } from '../data/levels-manifest.js';
@@ -160,6 +161,8 @@ const meshes=[0,1].map(i=>{
   const m=buildDroneStyle('trainer-orb',{tint:TINTS[i],scale:1});
   m.castShadow=true; engine.scene.add(m); return m;
 });
+let FMODE=(()=>{ try{ return localStorage.getItem('nd.pkMode.chase-pk')==='pro'?'pro':'std'; }catch{ return 'std'; } })();   // 飛行模式：兩席相同（公平）
+const LOOK=pkLook({act:ACT,meshes,tints:TINTS,sceneCode:null,labels:['追蹤者','逃跑者']});
 
 /* ── 標記爆炸特效（真物件池：常駐一顆，只切換 visible/scale/opacity，
    沿單人版 tagFX 手法逐字搬過來） ── */
@@ -344,7 +347,9 @@ function seatDesc(){
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false; playing=false;
   ui_closeGuard();
-  startPanel(ui,{levelId:'chase-pk',title:'🏷 情境體驗 · 追逐對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
+  startPanel(ui,{pkLook:LOOK,rows:[{id:'fmode',label:'✈ 飛行模式',value:FMODE,options:[{v:'std',label:'一般'},{v:'pro',label:'專業（全姿態）'}],
+      hint:v=>v==='pro'?'兩席都用專業模式：不會自動回平，跟單人版按 M 一樣':'兩席相同：定高開＝街機、定高關＝角度（自穩）',
+      onChange:v=>{ FMODE=v; try{ localStorage.setItem('nd.pkMode.chase-pk',v); }catch{} }}],levelId:'chase-pk',title:'🏷 情境體驗 · 追逐對戰',ch:pkc,html:`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:4px 12px;margin:0 0 8px">${seatDesc()}</div>`,buttons:[{id:'b-pairing',label:'🪑 重新指派席位',onClick:()=>location.href='../pages/pairing.html?activity='+ACT}],
     summary:'席 0＝<b>追蹤者</b>、席 1＝<b>逃跑者</b>：追到次數達標追蹤者贏，撐到時間到逃跑者贏！',
     tags:['🏃 你追我逃','🏷 碰到＝標記','🔥 5 秒內連碰 Combo'],
     rules:`<p>席 0＝<strong>追蹤者</strong>，席 1＝<strong>逃跑者</strong>——你追我逃的天生對戰結構，
@@ -365,6 +370,7 @@ function startGame(dur){
   pickCruiseTarget();
   closeModal(); sfx.play('click');
   pkc.apply((()=>{const a=[];a[SEAT_CH]=chaserDrone;a[SEAT_EV]=evaderDrone;return a;})(),seatList);
+  if(FMODE==='pro'){ [chaserDrone,evaderDrone].forEach((d,i)=>{ if(seatList[i]?.controller?.type!=='ai')d.mode='pro'; }); }   // 2026-11-29 飛行模式（兩席相同）
   engine.simStarted=true; playing=true; finished=false;
   toast('開始追逐對戰！');
 }

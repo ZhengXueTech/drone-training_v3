@@ -48,6 +48,7 @@ export class Engine{
       let dt=this.clock.getDelta();          // ← 全系統唯一一次呼叫
       if(dt>0.1)dt=0.1;                      // 分頁切回防暴衝
       if(this.paused)dt=0;
+      else if(globalThis.__ndArmWait&&globalThis.__ndArmWait())dt=1e-5;   // 2026-11-29 玩家還沒起槳：關卡時間凍住（起槳是準備，不是開始；core/arming.js）
       this._tick&&this._tick(dt,this.simStarted);
       settleAll();                           // v3：足球無人機停地時底部碰地（只調畫面）
       if(this._renderFn)this._renderFn(this.renderer,this.scene,this.camera);

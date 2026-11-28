@@ -33,6 +33,7 @@ export function startPanel(ui,o){
   if(o.diffs)rows.push({id:'diff',label:o.diffLabel||'🎚 難度',value:diff,options:o.diffs.map(d=>({v:d.v,label:d.label})),
     hint:v=>{ const d=o.diffs.find(x=>x.v===v); return d?(typeof d.hint==='function'?d.hint():d.hint||''):''; },
     onChange:v=>{ diff=v; saveDiff(o.levelId,v); }});
+  if(o.pkLook)rows.push(...o.pkLook.rows());   // 2026-11-29 PK 每席選機體（core/pk-look.js）
   if(o.rows)rows.push(...o.rows);
   if(o.ch&&o.ch.settingsRows)rows.push(...o.ch.settingsRows());
   { const c0=o.style&&DRONE_STYLES[o.style.get()]?.code;
