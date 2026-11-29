@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<!-- newdrone 無人機飛行模擬器 © 2026 何政學（新北市立中正國民中學）｜授權 CC BY-NC-SA 4.0（姓名標示─非商業性─相同方式分享），見 LICENSE.md；請保留本聲明 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>🎮</text></svg>">
+<title>NEWDRONE｜搖桿外觀配置</title>
+<link rel="stylesheet" href="../core/v3-site.css">
+<style>
+/* 2026-11-29 搖桿外觀配置頁（獨立頁，之後再併回搖桿精靈）：
+   先畫外觀、把零件（蘑菇頭／按鈕／撥桿）放到位置上，再一個一個「動一下」綁到軸或按鈕；
+   撥桿種類（2 段／3 段／微動）由讀值自己判斷；最後匯出文字＋JSON。這頁不指派功能（確認、起槳…），只確認與定義按鈕。 */
+body{padding:0 0 40px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 20px}
+h1{font-size:22px;margin:0;color:var(--acc);letter-spacing:1px}
+.sub{color:var(--sub);font-size:14px}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding:18px 0 10px}
+button,select,.btn{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;font:inherit;font-size:14px;padding:7px 12px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{background:var(--card2)}
+button.on{border-color:var(--acc);color:var(--acc)}
+button.pri{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);font-weight:700}
+button:disabled{opacity:.4;cursor:default}
+input[type=text]{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14px;padding:6px 8px}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start}
+@media(max-width:960px){.main{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px}
+.card h3{margin:0 0 8px;font-size:16px;color:var(--acc2)}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.bar .gap{width:10px}
+.bar button{padding:5px 9px;font-size:13px}
+#stage{width:100%;display:block;background:#0a1628;border-radius:12px;touch-action:none;user-select:none}
+.pal{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pal div{background:var(--bg);border:1px dashed var(--line);border-radius:12px;padding:8px 4px;text-align:center;cursor:grab;font-size:13px;color:var(--sub);touch-action:none}
+.pal div:hover{border-color:var(--acc)}
+.pal svg{display:block;margin:0 auto 4px}
+#status{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:var(--bg);font-size:14px;min-height:22px}
+#status.bind{border:2px dashed #ff9f43}
+.lbls{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:6px 0}
+.lbls button{padding:4px 0;font-size:14px;font-weight:700}
+.lbls .grp{grid-column:1/-1;font-size:12px;color:var(--sub);margin-top:4px}
+.raw{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 16px;font-size:13px}
+.axr{display:flex;align-items:center;gap:6px}
+.axr .n{width:38px;color:var(--sub)}
+.axr .b{flex:1;height:10px;background:var(--bg);border-radius:5px;position:relative;overflow:hidden}
+.axr .b i{position:absolute;top:0;bottom:0;background:#5b7aa8}
+.axr .v{width:48px;text-align:right;font-variant-numeric:tabular-nums}
+.axr .t,.bt .t{font-size:12px;width:96px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.bt{display:flex;flex-direction:column;align-items:center;gap:2px;width:64px}
+.bt .d{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:12px}
+.bt .d.p{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.t.ok{color:var(--acc)}.t.dup{color:#facc15}.t.no{color:#6b7a92}
+textarea{width:100%;min-height:150px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;font:13px/1.5 ui-monospace,Consolas,monospace;padding:8px}
+.foot{margin-top:24px;text-align:center;color:var(--sub);font-size:13px;line-height:1.7}
+kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div><h1>🎮 搖桿外觀配置</h1><div class="sub">畫出你手上這支搖桿：放零件 → 動一下綁定 → 匯出。這頁只確認「哪個開關是哪個編號」，還不指派功能。</div></div>
+    <div class="bar" style="margin:0"><a class="btn" href="controller-wizard.html">← 搖桿精靈</a><a class="btn" href="../index.html">首頁</a></div>
+  </div>
+
+  <div class="card" style="margin-bottom:12px">
+    <div class="bar" style="margin:0">
+      <span>搖桿：</span><select id="gpSel"><option value="">（請接上搖桿，按任一鍵）</option></select>
+      <span class="sub" id="gpInfo"></span>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="card">
+      <div class="bar">
+        <span class="sub">外觀</span>
+        <button data-shape="pad">手把</button><button data-shape="rc">遙控器</button><button data-shape="box">方形遙控器</button>
+        <span class="sub" style="margin-left:6px">大小</span><input type="range" id="scale" min="0.7" max="1.3" step="0.05" value="1" style="width:110px">
+        <span class="gap"></span>
+        <button id="bGrid" class="on" title="拖曳時對齊格線">▦ 格線吸附</button>
+        <button id="bUndo" title="Ctrl+Z">↶ 復原</button>
+      </div>
+      <div class="bar" id="alignBar">
+        <span class="sub">選 2 個以上：</span>
+        <button data-al="left" title="靠左對齊">⇤ 靠左</button><button data-al="cx" title="水平置中">↔ 置中</button><button data-al="right" title="靠右對齊">⇥ 靠右</button>
+        <button data-al="top" title="上緣對齊">⤒ 靠上</button><button data-al="cy" title="垂直置中">↕ 置中</button><button data-al="bottom" title="下緣對齊">⤓ 靠下</button>
+        <button data-al="dx" title="水平平均間距">⋯ 平均（橫）</button><button data-al="dy" title="垂直平均間距">⋮ 平均（直）</button>
+        <span class="gap"></span>
+        <button id="bMirror" title="複製一份到左右對稱的位置">⇋ 左右鏡像</button>
+        <button id="bTidy" title="依類型自動排一次">✨ 一鍵整理</button>
+        <button id="bDel" title="Delete">🗑 刪除</button>
+      </div>
+      <svg id="stage" viewBox="0 0 900 600"></svg>
+      <div id="status">把右邊的零件拖到外觀上，或點一下零件加到圖上。</div>
+      <div class="sub" style="margin-top:6px">操作：拖曳＝移動｜<kbd>Shift</kbd>＋點＝多選｜空白處拖＝框選｜雙擊零件＝綁定｜方向鍵＝微調（<kbd>Shift</kbd> 一次 10）｜<kbd>Delete</kbd>＝刪除｜<kbd>Esc</kbd>＝取消綁定</div>
+    </div>
+
+    <div>
+      <div class="card" style="margin-bottom:12px">
+        <h3>零件</h3>
+        <div class="pal">
+          <div data-add="stick"><svg width="54" height="54" viewBox="-30 -30 60 60"><circle r="27" fill="#9ccf8f" stroke="#5aa548" stroke-width="2"/><circle r="9" fill="#e8732f" stroke="#7a2d10" stroke-width="2"/></svg>蘑菇頭</div>
+          <div data-add="btn"><svg width="54" height="54" viewBox="-30 -30 60 60"><circle r="15" fill="#185e80" stroke="#0b2b3d" stroke-width="2"/><text y="5" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">A</text></svg>按鈕</div>
+          <div data-add="sw"><svg width="54" height="54" viewBox="-30 -30 60 60"><rect x="-9" y="-26" width="18" height="52" rx="9" fill="#185e80" stroke="#0b2b3d" stroke-width="2"/><circle cy="8" r="9" fill="#a12f9a" stroke="#fff" stroke-width="2"/></svg>撥桿</div>
+        </div>
+      </div>
+      <div class="card" id="prop"><h3>選取的零件</h3><div class="sub">點圖上的零件來設定名稱與綁定。</div></div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3>原始讀值</h3>
+    <div class="sub" style="margin-bottom:6px">綠色＝已經綁到圖上的零件；黃色＝跟別的零件同時動（重複回報）；灰色＝還沒放到圖上。</div>
+    <div class="raw" id="rawAx"></div>
+    <div class="btns" id="rawBt"></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <h3>匯出（傳給開發者）</h3>
+    <div class="bar"><button class="pri" id="bCopy">📋 複製文字</button><button id="bDl">💾 下載 JSON</button><button id="bImp">📂 匯入 JSON</button><input type="file" id="fImp" accept=".json,application/json" hidden><button id="bClear">清空重來</button></div>
+    <textarea id="out" readonly></textarea>
+  </div>
+
+  <div class="foot">開發：新北市立中正國民中學 何政學教師｜推廣：新北市立中正國中自造教育及科技中心<br>授權：CC BY-NC-SA 4.0（作者自主開發，歡迎各校非商業使用）</div>
+</div>
+
+<script type="module">
+import { applySiteTheme } from '../core/v3-site.js'; applySiteTheme();
+
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
+const svg=$('stage'), W=900, CX=450, CY=320, GRID=10;
+const STORE='nd.layoutDraft';
+
+/* ── 外觀（本地座標 520×300，中心約 260,165）── */
+const SHAPES={
+  pad:{name:'手把',body:'M96,58 Q120,44 160,44 L230,47 Q260,52 290,47 L360,44 Q400,44 424,58 L462,128 Q492,178 494,226 Q496,272 460,284 Q430,292 410,264 L374,222 Q260,208 146,222 L110,264 Q90,292 60,284 Q24,272 26,226 Q28,178 58,128 Z',
+       grip:'<path d="M58,130 Q30,180 28,226 Q26,270 60,282 Q88,290 108,262 L120,246 Q110,200 92,166 Q78,142 58,130 Z"/><path d="M462,130 Q490,180 492,226 Q494,270 460,282 Q432,290 412,262 L400,246 Q410,200 428,166 Q442,142 462,130 Z"/>'},
+  rc:{name:'遙控器',body:'M84,62 Q92,42 130,40 L390,40 Q428,42 436,62 L472,140 Q498,196 496,238 Q494,284 452,290 Q420,292 400,264 L372,228 Q260,214 148,228 L120,264 Q100,292 68,290 Q26,284 24,238 Q22,196 48,140 Z',
+       grip:'<path d="M48,142 Q22,196 24,238 Q26,282 68,288 Q98,290 116,262 L126,248 Q112,196 94,168 Q74,146 48,142 Z"/><path d="M472,142 Q498,196 496,238 Q494,282 452,288 Q422,290 404,262 L394,248 Q408,196 426,168 Q446,146 472,142 Z"/>'},
+  box:{name:'方形遙控器',body:'M56,40 Q36,40 36,62 L36,250 Q36,276 62,276 L458,276 Q484,276 484,250 L484,62 Q484,40 464,40 Z',grip:''}
+};
+
+/* ── 按鈕字快選 ── */
+const LABELS={
+  xbox:{name:'Xbox',items:[['A','#3aa543','#fff'],['B','#d63c3c','#fff'],['X','#2f6fd6','#fff'],['Y','#e5b51c','#222']]},
+  ps:{name:'PS',items:[['✕','#185e80','#7fb2ff'],['○','#185e80','#ff6b6b'],['△','#185e80','#4fd1a5'],['□','#185e80','#ff8ad0']]},
+  ns:{name:'Switch',items:[['A','#e5b51c','#222'],['B','#d63c3c','#fff'],['X','#2f6fd6','#fff'],['Y','#3aa543','#fff']]},
+  rc:{name:'遙控器常見',items:[['中央鍵'],['C1'],['C2'],['SA'],['SB'],['SC'],['SD'],['OK']]},
+};
+const BTN_FILL='#185e80', BTN_INK='#fff';
+
+/* ── 狀態 ── */
+let st={shape:'rc',scale:1,parts:[]}, sel=new Set(), seq=1, hist=[], grid=true, bind=null, gp=null;
+const live={};   // 撥桿判斷用的暫存（不存檔）
+function snap(){ hist.push(JSON.stringify(st)); if(hist.length>60)hist.shift(); }
+function save(){ try{ localStorage.setItem(STORE+':'+(gp?gp.id:'_'),JSON.stringify(st)); localStorage.setItem(STORE+':last',gp?gp.id:'_'); }catch{} }
+function load(id){ try{ const s=JSON.parse(localStorage.getItem(STORE+':'+id)); if(s&&s.parts){ st=s; seq=Math.max(1,...st.parts.map(p=>p.id+1)); return true; } }catch{} return false; }
+
+/* ── 座標 ── */
+function toSvg(e){ const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); }
+const snapV=v=>grid?Math.round(v/GRID)*GRID:Math.round(v);
+const SIZE={stick:[66,66],btn:[22,22],sw:[14,44]};   // 半寬、半高（選取框、對齊用）
+
+/* ── 畫圖 ── */
+function partSvg(p){
+  const sl=sel.has(p.id), bd=bind&&bind.id===p.id, [hw,hh]=SIZE[p.type];
+  let s=`<g data-id="${p.id}" transform="translate(${p.x},${p.y})" style="cursor:move">`;
+  if(p.type==='stick') s+=`<circle r="62" fill="url(#gStick)" stroke="#5aa548" stroke-width="3"/><line x1="-46" x2="46" stroke="#5aa548" opacity=".45"/><line y1="-46" y2="46" stroke="#5aa548" opacity=".45"/>
+    <circle id="k${p.id}" r="17" fill="#e8732f" stroke="#7a2d10" stroke-width="3"/>`;
+  else if(p.type==='btn'){ const L=p.label||{}, f=L.bg||BTN_FILL, ink=L.ink||BTN_INK, t=L.text||'', fs=t.length>2?11:t.length>1?14:17;
+    s+=`<circle id="d${p.id}" r="20" fill="${f}" data-f="${f}" stroke="#0b2b3d" stroke-width="3"/><text y="${fs/2.8}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${ink}" pointer-events="none">${esc(t)}</text>`; }
+  else s+=`<rect x="-13" y="-42" width="26" height="84" rx="13" fill="${BTN_FILL}" stroke="#0b2b3d" stroke-width="3"/><circle id="w${p.id}" r="12" fill="#a12f9a" stroke="#fff" stroke-width="3"/>`;
+  const nm=p.name||(p.type==='btn'?'':''), tag=bindTag(p);
+  const ty=p.type==='stick'?84:p.type==='sw'?62:38;
+  if(nm)s+=`<text y="${ty}" text-anchor="middle" font-size="14" fill="#F2F6FB" pointer-events="none">${esc(nm)}</text>`;
+  s+=`<text y="${ty+(nm?17:0)}" text-anchor="middle" font-size="12" fill="${tag?'#34D3A6':'#8a97ad'}" pointer-events="none">${tag||'未綁定'}</text>`;
+  if(sl||bd)s+=`<rect x="${-hw-6}" y="${-hh-6}" width="${hw*2+12}" height="${hh*2+12}" rx="8" fill="none" stroke="${bd?'#ff9f43':'#34D3A6'}" stroke-width="2.5" stroke-dasharray="7 5" pointer-events="none"/>`;
+  return s+'</g>';
+}
+function render(){
+  const sh=SHAPES[st.shape], k=1.45*st.scale;
+  svg.innerHTML=`<defs><radialGradient id="gStick" cx=".45" cy=".35"><stop offset="0" stop-color="#b3dca8"/><stop offset="1" stop-color="#86c27a"/></radialGradient></defs>
+    <g transform="translate(${CX},${CY}) scale(${k}) translate(-260,-165)"><path d="${sh.body}" fill="#185e80" stroke="#0b2b3d" stroke-width="2.5"/>
+    <g fill="#134a66" stroke="#0b2b3d" stroke-width="1.5">${sh.grip}</g></g>
+    <g id="parts">${st.parts.map(partSvg).join('')}</g><rect id="mq" fill="rgba(52,211,166,.12)" stroke="#34D3A6" stroke-dasharray="5 4" display="none"/>`;
+  document.querySelectorAll('[data-shape]').forEach(b=>b.classList.toggle('on',b.dataset.shape===st.shape));
+  $('scale').value=st.scale;
+  document.querySelectorAll('#alignBar [data-al]').forEach(b=>b.disabled=sel.size<2);
+  $('bMirror').disabled=$('bDel').disabled=!sel.size;
+  renderProp(); renderOut(); save();
+}
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+function bindTag(p){ const b=p.bind; if(!b)return '';
+  if(p.type==='stick')return b.y&&b.x?`上下 軸${b.y.i}・左右 軸${b.x.i}`:'';
+  if(b.a!=null)return '軸'+b.a; if(b.bs)return '鈕'+b.bs.join('+'); if(b.b!=null)return '鈕'+b.b; return ''; }
+
+/* ── 右側：選取的零件 ── */
+function renderProp(){
+  const P=$('prop');
+  if(sel.size!==1){ P.innerHTML=`<h3>選取的零件</h3><div class="sub">${sel.size?`已選 ${sel.size} 個，可以用上方的對齊工具。`:'點圖上的零件來設定名稱與綁定。'}</div>`; return; }
+  const p=st.parts.find(q=>sel.has(q.id)); if(!p)return;
+  const tn={stick:'蘑菇頭',btn:'按鈕',sw:'撥桿'}[p.type];
+  let h=`<h3>${tn}</h3>`;
+  h+=`<div class="bar"><span class="sub">名稱</span><input type="text" id="pName" maxlength="12" value="${esc(p.name||'')}" placeholder="${p.type==='stick'?'例：左桿':p.type==='sw'?'例：左外撥桿':'例：中央鍵'}" style="flex:1"></div>`;
+  if(p.type==='btn'){
+    h+=`<div class="sub">按鈕上的字</div><div class="lbls">`;
+    for(const [g,L] of Object.entries(LABELS)){ h+=`<div class="grp">${L.name}</div>`;
+      L.items.forEach(([t,bg,ink],i)=>h+=`<button data-lb="${g}:${i}" style="${bg?`background:${bg};color:${ink};`:''}${p.label&&p.label.kind===g&&p.label.text===t?'outline:2px solid var(--acc);':''}">${esc(t)}</button>`); }
+    h+=`</div><div class="bar"><input type="text" id="pLab" maxlength="6" placeholder="自己打字" value="${p.label&&p.label.kind==='text'?esc(p.label.text):''}" style="flex:1"><button id="bLabClr">不顯示字</button></div>`;
+  }
+  if(p.type==='sw')h+=`<div class="bar"><label class="sub"><input type="checkbox" id="pInv" ${p.inv?'checked':''}> 圖上上下方向相反</label></div>`;
+  h+=`<div class="bar" style="margin-top:6px"><button class="pri" id="bBind">🎯 ${p.bind?'重新綁定':'綁定（動一下）'}</button>${p.bind?'<button id="bUnbind">解除綁定</button>':''}</div>`;
+  h+=`<div class="sub" id="pInfo">${bindInfo(p)}</div>`;
+  P.innerHTML=h;
+  $('pName').oninput=e=>{ p.name=e.target.value; refreshPart(p); renderOut(); save(); };
+  $('pName').onchange=()=>snap();
+  P.querySelectorAll('[data-lb]').forEach(b=>b.onclick=()=>{ snap(); const [g,i]=b.dataset.lb.split(':'), it=LABELS[g].items[+i];
+    p.label={kind:g,text:it[0],bg:it[1]||null,ink:it[2]||null}; render(); });
+  if($('pLab'))$('pLab').oninput=e=>{ p.label=e.target.value?{kind:'text',text:e.target.value}:null; refreshPart(p); renderOut(); save(); };
+  if($('bLabClr'))$('bLabClr').onclick=()=>{ snap(); p.label=null; render(); };
+  if($('pInv'))$('pInv').onchange=e=>{ snap(); p.inv=e.target.checked; render(); };
+  $('bBind').onclick=()=>startBind(p);
+  if($('bUnbind'))$('bUnbind').onclick=()=>{ snap(); p.bind=null; p.dup=null; p.swInfo=null; delete live[p.id]; render(); };
+}
+function refreshPart(p){ const g=svg.querySelector(`[data-id="${p.id}"]`); if(g)g.outerHTML=partSvg(p); }
+function bindInfo(p){
+  const b=p.bind; if(!b)return bind&&bind.id===p.id?'':'還沒綁定。按「綁定」後動一下這個零件。';
+  let s='';
+  if(p.type==='stick')s=`上下＝軸 ${b.y.i}（往上推 ${b.y.s>0?'＋':'－'}）；左右＝軸 ${b.x.i}（往右推 ${b.x.s>0?'＋':'－'}）`;
+  else if(b.a!=null)s=`軸 ${b.a}${p.type==='btn'?'（按下 '+(b.on>0?'＋':'－')+'）':''}`;
+  else if(b.bs)s='按鈕 '+b.bs.join('、');
+  else s='按鈕 '+b.b;
+  if(p.type==='sw')s+='<br>'+swKindText(p);
+  if(p.dup&&(p.dup.a.length||p.dup.b.length))s+=`<br><span style="color:#facc15">同時會動：${[...p.dup.a.map(i=>'軸 '+i),...p.dup.b.map(i=>'按鈕 '+i)].join('、')}（重複回報）</span>`;
+  return s;
+}
+
+/* ── 撥桿種類判斷：看停過幾個位置、會不會自己彈回 ── */
+function swKindText(p){ const k=p.swInfo; if(!k||!k.pos||k.pos.length<2&&!k.spring)return '種類：還在判斷——把每一段都撥過、停一下';
+  return '種類：'+swKind(p)+'（停過 '+k.pos.map(v=>v.toFixed(2)).join('／')+'）'; }
+function swKind(p){ const k=p.swInfo||{}; const n=(k.pos||[]).length;
+  if(k.spring&&n<=1)return '微動撥桿（會自己彈回）'; if(n>=3)return '3 段撥桿'; if(n===2)return k.spring?'2 段（其中一段會彈回）':'2 段撥桿'; return '未判斷'; }
+function swValue(p){ const b=p.bind; if(!gp||!b)return null;
+  if(b.a!=null)return gp.axes[b.a];
+  if(b.bs){ const on=b.bs.map(i=>gp.buttons[i]?.pressed?1:0); return b.bs.length===1?(on[0]?1:-1):(on[0]?-1:on[1]?1:0); } return null; }
+function trackSw(p,dt){
+  const v=swValue(p); if(v==null)return;
+  const L=live[p.id]||(live[p.id]={last:v,t:0,rest:null,away:0,awayT:0});
+  if(Math.abs(v-L.last)<0.02)L.t+=dt; else{ L.t=0; L.last=v; }
+  const k=p.swInfo||(p.swInfo={pos:[],spring:false});
+  if(L.t>=0.25){ if(L.rest==null)L.rest=v;
+    if(!k.pos.some(q=>Math.abs(q-v)<0.15)){ k.pos.push(+v.toFixed(2)); k.pos.sort((a,b)=>a-b); changed(); }
+    if(L.away&&Math.abs(v-L.rest)<0.15&&L.awayT<0.5&&!L.stoppedAway){ if(!k.spring){ k.spring=true; changed(); } }
+    if(Math.abs(v-L.rest)<0.15){ L.away=0; L.stoppedAway=false; } else L.stoppedAway=true;
+  }
+  if(L.rest!=null&&Math.abs(v-L.rest)>0.3){ if(!L.away){ L.away=1; L.awayT=0; L.stoppedAway=false; } else L.awayT+=dt; }
+}
+let _chg=false; function changed(){ _chg=true; }
+
+/* ── 綁定 ── */
+function startBind(p){
+  if(!gp){ say('先接上搖桿、按任一鍵讓瀏覽器認得它。'); return; }
+  bind={id:p.id,type:p.type,phase:p.type==='stick'?'y':'wait',base:null,t:0,cand:null,win:null,res:{}};
+  sel=new Set([p.id]); render(); bindPrompt();
+}
+function bindPrompt(){ if(!bind)return; const p=st.parts.find(q=>q.id===bind.id), nm=p.name?'「'+p.name+'」':'';
+  const m={stick:{y:`把這支蘑菇頭${nm}<b>往上推到底</b>，停住…`,x:`再把它<b>往右推到底</b>，停住…`},
+    btn:{wait:`按一下這顆按鈕${nm}…`},sw:{wait:`把這支撥桿${nm}<b>撥到另一邊</b>…`}}[bind.type][bind.phase]||'抓到了，記錄中…';
+  say('🎯 '+m+'　<button id="bCancel" style="padding:2px 8px;font-size:12px">取消（Esc）</button>',true);
+  $('bCancel').onclick=cancelBind; }
+function cancelBind(){ bind=null; say('已取消綁定。'); render(); }
+function snapGp(){ return {axes:[...gp.axes],btns:gp.buttons.map(b=>b.pressed)}; }
+const stickAxes=(skip)=>new Set(st.parts.filter(q=>q.type==='stick'&&q.bind&&q.id!==skip).flatMap(q=>[q.bind.y.i,q.bind.x.i]));
+function tickBind(dt){
+  const p=st.parts.find(q=>q.id===bind.id); if(!p){ bind=null; return; }
+  if(!bind.base){ bind.base=snapGp(); return; }   // 下一格才記基準（剛按下綁定的那一刻，上一個動作可能還沒放開）
+  const B=bind.base, ax=gp.axes, bt=gp.buttons.map(b=>b.pressed);
+  if(bind.type==='stick'){
+    const excl=stickAxes(p.id); if(bind.phase==='x')excl.add(bind.res.y.i);
+    let best=-1,bd=0; ax.forEach((v,i)=>{ if(excl.has(i))return; const d=v-B.axes[i]; if(Math.abs(d)>Math.abs(bd)){ bd=d; best=i; } });
+    if(best<0||Math.abs(bd)<0.6){ bind.t=0; bind.cand=null; return; }
+    if(bind.cand!==best){ bind.cand=best; bind.t=0; }
+    bind.t+=dt; if(bind.t<0.35)return;
+    const r={i:best,s:Math.sign(bd),rest:+B.axes[best].toFixed(3)};
+    if(bind.phase==='y'){ bind.res.y=r; bind.phase='x'; bind.t=0; bind.cand=null; bind.base=null; bindPrompt(); return; }
+    snap(); p.bind={y:bind.res.y,x:r}; p.dup=null; bind=null; say('✅ 蘑菇頭綁好了。推推看，圖上的頭會跟著動。'); render(); return;
+  }
+  // 按鈕／撥桿：第一個變化出現後，再收 0.6 秒，看還有誰跟著動（重複回報）
+  const excl=stickAxes(-1);
+  const chA=ax.map((v,i)=>!excl.has(i)&&Math.abs(v-B.axes[i])>0.5?i:-1).filter(i=>i>=0);
+  const chB=bt.map((v,i)=>v!==B.btns[i]?i:-1).filter(i=>i>=0);
+  if(!bind.win){ if(!chA.length&&!chB.length)return; bind.win={t:0,a:new Map(),b:new Set()}; bind.phase='got'; bindPrompt(); }
+  const w=bind.win; w.t+=dt;
+  chA.forEach(i=>{ const d=ax[i]-B.axes[i]; if(!w.a.has(i)||Math.abs(d)>Math.abs(w.a.get(i)))w.a.set(i,d); });
+  chB.forEach(i=>w.b.add(i));
+  if(w.t<0.6)return;
+  const A=[...w.a.entries()].sort((x,y)=>Math.abs(y[1])-Math.abs(x[1])), Bs=[...w.b];
+  snap(); let bd,dupA=[],dupB=[];
+  if(bind.type==='btn'){
+    if(Bs.length){ bd={b:Bs[0]}; dupB=Bs.slice(1); dupA=A.map(x=>x[0]); }
+    else { bd={a:A[0][0],on:Math.sign(A[0][1]),rest:+B.axes[A[0][0]].toFixed(3)}; dupA=A.slice(1).map(x=>x[0]); }
+  }else{
+    if(A.length){ bd={a:A[0][0]}; dupA=A.slice(1).map(x=>x[0]); dupB=Bs; }
+    else { bd={bs:Bs.slice(0,2).sort((x,y)=>x-y)}; dupB=Bs.slice(2); }
+  }
+  p.bind=bd; p.dup={a:dupA,b:dupB}; delete live[p.id];
+  if(p.type==='sw'){ p.swInfo={pos:[],spring:false}; }
+  bind=null;
+  say(p.type==='sw'?'✅ 撥桿綁好了。現在把每一段都撥過、各停一下，程式會判斷是 2 段、3 段還是微動。':'✅ 按鈕綁好了。按按看，圖上會亮。'
+    +((dupA.length||dupB.length)?'<br><span style="color:#facc15">注意：同時還有別的編號在動（重複回報），已記在匯出資料裡。</span>':''));
+  render();
+}
+function say(h,b){ $('status').innerHTML=h; $('status').classList.toggle('bind',!!b); }
+
+/* ── 即時動畫 ── */
+function liveDraw(){
+  for(const p of st.parts){ const b=p.bind; if(!b||!gp)continue;
+    if(p.type==='stick'){ const k=$('k'+p.id); if(!k)continue;
+      const f=r=>Math.max(-1,Math.min(1,(gp.axes[r.i]-r.rest)*r.s));
+      k.setAttribute('cx',(f(b.x)*42).toFixed(1)); k.setAttribute('cy',(-f(b.y)*42).toFixed(1)); }
+    else if(p.type==='btn'){ const d=$('d'+p.id); if(!d)continue;
+      const on=b.b!=null?!!gp.buttons[b.b]?.pressed:(gp.axes[b.a]-b.rest)*b.on>0.5;
+      d.setAttribute('fill',on?'#34D3A6':d.dataset.f); }
+    else { const w=$('w'+p.id), v=swValue(p); if(!w||v==null)continue; w.setAttribute('cy',(-(p.inv?-v:v)*28).toFixed(1)); }
+  }
+}
+
+/* ── 原始讀值 ── */
+function owners(){ const A={},B={};
+  const add=(m,i,t,c)=>{ (m[i]=m[i]||[]).push([t,c]); };
+  st.parts.forEach((p,n)=>{ const nm=p.name||('#'+(n+1)+' '+{stick:'蘑菇頭',btn:'按鈕',sw:'撥桿'}[p.type]), b=p.bind; if(!b)return;
+    if(p.type==='stick'){ add(A,b.y.i,nm+'↕','ok'); add(A,b.x.i,nm+'↔','ok'); }
+    else { if(b.a!=null)add(A,b.a,nm,'ok'); if(b.b!=null)add(B,b.b,nm,'ok'); (b.bs||[]).forEach(i=>add(B,i,nm,'ok')); }
+    if(p.dup){ p.dup.a.forEach(i=>add(A,i,'重複：'+nm,'dup')); p.dup.b.forEach(i=>add(B,i,'重複：'+nm,'dup')); } });
+  return {A,B}; }
+let rawKey='';
+function drawRaw(){
+  if(!gp){ $('rawAx').innerHTML='<span class="sub">沒有搖桿</span>'; $('rawBt').innerHTML=''; rawKey=''; return; }
+  const O=owners(), key=gp.axes.length+'/'+gp.buttons.length+JSON.stringify(O);
+  if(key!==rawKey){ rawKey=key;
+    const tg=(o)=>o?`<span class="t ${o[0][1]}" title="${esc(o.map(x=>x[0]).join('、'))}">${esc(o.map(x=>x[0]).join('、'))}</span>`:'<span class="t no">未放到圖上</span>';
+    $('rawAx').innerHTML=gp.axes.map((v,i)=>`<div class="axr"><span class="n">軸 ${i}</span><span class="b"><i id="ra${i}"></i></span><span class="v" id="rv${i}"></span>${tg(O.A[i])}</div>`).join('');
+    $('rawBt').innerHTML=gp.buttons.map((b,i)=>`<div class="bt"><span class="d" id="rb${i}">${i}</span>${tg(O.B[i])}</div>`).join(''); }
+  gp.axes.forEach((v,i)=>{ const e=$('ra'+i); if(!e)return; const l=v<0?(50+v*50):50, w=Math.abs(v)*50;
+    e.style.left=l+'%'; e.style.width=w+'%'; $('rv'+i).textContent=v.toFixed(2); });
+  gp.buttons.forEach((b,i)=>$('rb'+i)?.classList.toggle('p',b.pressed));
+}
+
+/* ── 匯出 ── */
+function where(p){ const k=1.45*st.scale, lx=(p.x-CX)/k, ly=(p.y-CY)/k;
+  const h=lx<-70?'左':lx>70?'右':'中', v=ly<-115?'上緣':ly<-30?'上方':ly<40?'中間':'下方';
+  return h==='中'?'中央'+(v==='中間'?'':v):h+v; }
+function buildExport(){
+  const ps=st.parts.map((p,n)=>{ const o={no:n+1,type:p.type,name:p.name||'',where:where(p),x:Math.round(p.x),y:Math.round(p.y),bind:p.bind||null};
+    if(p.label)o.label=p.label; if(p.dup)o.dup=p.dup; if(p.type==='sw'){ o.swKind=swKind(p); o.swPos=p.swInfo?.pos||[]; o.swSpring=!!p.swInfo?.spring; if(p.inv)o.inv=true; } return o; });
+  return {tool:'newdrone-controller-layout',ver:1,created:new Date().toISOString().slice(0,16).replace('T',' '),
+    gamepad:gp?{id:gp.id,mapping:gp.mapping||'',axes:gp.axes.length,buttons:gp.buttons.length}:null,
+    browser:(navigator.userAgent.match(/(Edg|Chrome|Firefox|Safari)\/[\d.]+/)||[''])[0],
+    shape:st.shape,scale:st.scale,parts:ps,
+    raw:gp?{axes:gp.axes.map(v=>+v.toFixed(3)),buttons:gp.buttons.map(b=>b.pressed?1:0)}:null};
+}
+function renderOut(){
+  const E=buildExport(), O=owners(), L=[];
+  L.push('【搖桿外觀配置】'+E.created);
+  L.push('搖桿：'+(E.gamepad?`${E.gamepad.id}（軸 ${E.gamepad.axes} 個、按鈕 ${E.gamepad.buttons} 個${E.gamepad.mapping?'、'+E.gamepad.mapping:''}）`:'（沒接）')+'　瀏覽器：'+E.browser);
+  L.push('外觀：'+SHAPES[st.shape].name);
+  E.parts.forEach(p=>{ const nm=p.name?'「'+p.name+'」':'', b=p.bind;
+    let s=`${p.no}. ${{stick:'蘑菇頭',btn:'按鈕',sw:'撥桿'}[p.type]}${nm}${p.label?'（字：'+(LABELS[p.label.kind]?LABELS[p.label.kind].name+' ':'')+p.label.text+'）':''}　位置：${p.where}　→ `;
+    if(!b)s+='未綁定';
+    else if(p.type==='stick')s+=`上下＝軸 ${b.y.i}（往上推 ${b.y.s>0?'＋':'－'}）、左右＝軸 ${b.x.i}（往右推 ${b.x.s>0?'＋':'－'}）`;
+    else if(b.a!=null)s+='軸 '+b.a;
+    else s+='按鈕 '+(b.bs?b.bs.join('＋'):b.b);
+    if(p.type==='sw'&&b)s+=`，${p.swKind}${p.swPos.length?'（停過 '+p.swPos.join('／')+'）':''}`;
+    if(p.dup&&(p.dup.a.length||p.dup.b.length))s+=`；同時會動：${[...p.dup.a.map(i=>'軸 '+i),...p.dup.b.map(i=>'按鈕 '+i)].join('、')}`;
+    L.push(s); });
+  if(E.gamepad){ const na=[...Array(E.gamepad.axes).keys()].filter(i=>!O.A[i]).map(i=>'軸 '+i), nb=[...Array(E.gamepad.buttons).keys()].filter(i=>!O.B[i]).map(i=>'按鈕 '+i);
+    L.push('還沒放到圖上：'+([...na,...nb].join('、')||'（全部都放了）')); }
+  L.push('','--- JSON ---',JSON.stringify(E));
+  $('out').value=L.join('\n');
+}
+
+/* ── 對齊／整理 ── */
+function selParts(){ return st.parts.filter(p=>sel.has(p.id)); }
+function align(m){ const ps=selParts(); if(ps.length<2)return; snap();
+  const ext=p=>{ const [hw,hh]=SIZE[p.type]; return {l:p.x-hw,r:p.x+hw,t:p.y-hh,b:p.y+hh}; };
+  const E=ps.map(ext), minL=Math.min(...E.map(e=>e.l)), maxR=Math.max(...E.map(e=>e.r)), minT=Math.min(...E.map(e=>e.t)), maxB=Math.max(...E.map(e=>e.b));
+  if(m==='left')ps.forEach(p=>p.x=minL+SIZE[p.type][0]);
+  if(m==='right')ps.forEach(p=>p.x=maxR-SIZE[p.type][0]);
+  if(m==='cx'){ const c=ps.reduce((s,p)=>s+p.x,0)/ps.length; ps.forEach(p=>p.x=Math.round(c)); }
+  if(m==='top')ps.forEach(p=>p.y=minT+SIZE[p.type][1]);
+  if(m==='bottom')ps.forEach(p=>p.y=maxB-SIZE[p.type][1]);
+  if(m==='cy'){ const c=ps.reduce((s,p)=>s+p.y,0)/ps.length; ps.forEach(p=>p.y=Math.round(c)); }
+  if(m==='dx'||m==='dy'){ const k=m==='dx'?'x':'y', s=[...ps].sort((a,b)=>a[k]-b[k]), a=s[0][k], z=s[s.length-1][k];
+    s.forEach((p,i)=>p[k]=Math.round(a+(z-a)*i/(s.length-1))); }
+  render(); }
+function mirror(){ const ps=selParts(); if(!ps.length)return; snap(); const nw=new Set();
+  ps.forEach(p=>{ const q={id:seq++,type:p.type,x:2*CX-p.x,y:p.y,name:mirName(p.name)}; if(p.label&&p.label.kind==='text')q.label={...p.label}; st.parts.push(q); nw.add(q.id); });
+  sel=nw; say('已複製到對稱位置（新的零件還沒綁定）。'); render(); }
+const mirName=n=>n?n.replace(/左|右/g,c=>c==='左'?'右':'左'):'';
+function tidy(){ if(!st.parts.length)return; snap(); const k=1.45*st.scale, by=y=>Math.round(CY+y*k);
+  const sw=st.parts.filter(p=>p.type==='sw').sort((a,b)=>a.x-b.x), sk=st.parts.filter(p=>p.type==='stick').sort((a,b)=>a.x-b.x), bt=st.parts.filter(p=>p.type==='btn').sort((a,b)=>a.y-b.y||a.x-b.x);
+  // 撥桿：左右兩群排在上緣，間距一致
+  const Lw=sw.filter(p=>p.x<CX), Rw=sw.filter(p=>p.x>=CX), gap=60;
+  Lw.forEach((p,i)=>{ p.x=snapV(CX-k*170+i*gap-(Lw.length-1)*gap/2); p.y=by(-150); });
+  Rw.forEach((p,i)=>{ p.x=snapV(CX+k*170+i*gap-(Rw.length-1)*gap/2); p.y=by(-150); });
+  // 蘑菇頭：左右對稱
+  if(sk.length===1){ sk[0].x=CX; sk[0].y=by(0); }
+  else sk.forEach((p,i)=>{ p.x=snapV(CX+(i<sk.length/2?-1:1)*k*112); p.y=by(5); });
+  // 按鈕：中間一排一排，每排 4 顆
+  bt.forEach((p,i)=>{ const r=Math.floor(i/4), n=Math.min(4,bt.length-r*4), c=i%4; p.x=snapV(CX+(c-(n-1)/2)*50); p.y=by(-35+r*40); });
+  say('已依類型排好：撥桿在上緣、蘑菇頭左右對稱、按鈕在中間。'); render(); }
+
+/* ── 新增零件 ── */
+function addPart(type,x,y){ snap(); const p={id:seq++,type,x:snapV(x),y:snapV(y),name:''};
+  if(type==='btn')p.label=null; st.parts.push(p); sel=new Set([p.id]); render(); return p; }
+function freeSpot(type){ const k=1.45*st.scale; const base={stick:[CX-112*k,CY],btn:[CX,CY-20*k],sw:[CX-170*k,CY-150*k]}[type];
+  let [x,y]=base; for(let n=0;n<40&&st.parts.some(p=>Math.hypot(p.x-x,p.y-y)<30);n++){ x+=type==='stick'?224*k:40; if(x>W-40){ x=base[0]; y+=44; } } return [x,y]; }
+
+/* ── 滑鼠／觸控 ── */
+let drag=null, _lastTap={};
+svg.addEventListener('pointerdown',e=>{
+  if(bind)return; const pt=toSvg(e), g=e.target.closest('[data-id]');
+  if(g){ const id=+g.dataset.id, now=performance.now();
+    // 雙擊＝綁定（畫面每次點都會重畫，瀏覽器的 dblclick 抓不到，自己算）
+    if(_lastTap.id===id&&now-_lastTap.t<400&&!e.shiftKey){ _lastTap={}; const p=st.parts.find(q=>q.id===id); if(p)startBind(p); return; }
+    _lastTap={id,t:now};
+    if(e.shiftKey){ sel.has(id)?sel.delete(id):sel.add(id); render(); return; }
+    if(!sel.has(id))sel=new Set([id]);
+    drag={kind:'move',x0:pt.x,y0:pt.y,orig:selParts().map(p=>[p,p.x,p.y]),moved:false}; render();
+  }else{ if(!e.shiftKey)sel.clear(); drag={kind:'mq',x0:pt.x,y0:pt.y,keep:new Set(sel)}; render(); }
+  svg.setPointerCapture(e.pointerId);
+});
+svg.addEventListener('pointermove',e=>{ if(!drag)return; const pt=toSvg(e);
+  if(drag.kind==='move'){ const dx=pt.x-drag.x0, dy=pt.y-drag.y0; if(!drag.moved&&Math.hypot(dx,dy)<3)return;
+    if(!drag.moved){ snap(); drag.moved=true; }
+    drag.orig.forEach(([p,x,y])=>{ p.x=Math.max(20,Math.min(W-20,snapV(x+dx))); p.y=Math.max(20,Math.min(580,snapV(y+dy)));
+      const g=svg.querySelector(`[data-id="${p.id}"]`); if(g)g.setAttribute('transform',`translate(${p.x},${p.y})`); }); }
+  else{ const r=$('mq'), x=Math.min(pt.x,drag.x0), y=Math.min(pt.y,drag.y0), w=Math.abs(pt.x-drag.x0), h=Math.abs(pt.y-drag.y0);
+    r.setAttribute('display',''); r.setAttribute('x',x); r.setAttribute('y',y); r.setAttribute('width',w); r.setAttribute('height',h);
+    drag.box=[x,y,x+w,y+h]; } });
+svg.addEventListener('pointerup',()=>{ if(!drag)return;
+  if(drag.kind==='mq'&&drag.box){ const [a,b,c,d]=drag.box; sel=new Set(drag.keep); st.parts.forEach(p=>{ if(p.x>=a&&p.x<=c&&p.y>=b&&p.y<=d)sel.add(p.id); }); }
+  drag=null; render(); });
+
+// 從零件區拖進來（點一下＝加到預設位置）
+document.querySelectorAll('[data-add]').forEach(el=>{
+  el.addEventListener('pointerdown',e=>{ e.preventDefault(); const type=el.dataset.add, sx=e.clientX, sy=e.clientY;
+    const ghost=el.cloneNode(true); Object.assign(ghost.style,{position:'fixed',pointerEvents:'none',opacity:.8,left:sx-30+'px',top:sy-30+'px',width:'60px',zIndex:9}); let moved=false;
+    const mv=ev=>{ if(Math.hypot(ev.clientX-sx,ev.clientY-sy)>5&&!moved){ moved=true; document.body.appendChild(ghost); } ghost.style.left=ev.clientX-30+'px'; ghost.style.top=ev.clientY-30+'px'; };
+    const up=ev=>{ removeEventListener('pointermove',mv); removeEventListener('pointerup',up); ghost.remove();
+      if(!moved){ const [x,y]=freeSpot(type); addPart(type,x,y); return; }
+      const r=svg.getBoundingClientRect(); if(ev.clientX<r.left||ev.clientX>r.right||ev.clientY<r.top||ev.clientY>r.bottom)return;
+      const pt=toSvg(ev); addPart(type,pt.x,pt.y); };
+    addEventListener('pointermove',mv); addEventListener('pointerup',up); }); });
+
+// 鍵盤
+addEventListener('keydown',e=>{ if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
+  if(e.key==='Escape'&&bind){ cancelBind(); return; }
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){ e.preventDefault(); undo(); return; }
+  if((e.key==='Delete'||e.key==='Backspace')&&sel.size){ e.preventDefault(); del(); return; }
+  const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+  if(d&&sel.size){ e.preventDefault(); snap(); const s=e.shiftKey?10:1; selParts().forEach(p=>{ p.x+=d[0]*s; p.y+=d[1]*s; }); render(); } });
+function undo(){ const h=hist.pop(); if(!h)return; st=JSON.parse(h); sel=new Set([...sel].filter(id=>st.parts.some(p=>p.id===id))); render(); }
+function del(){ if(!sel.size)return; snap(); st.parts=st.parts.filter(p=>!sel.has(p.id)); sel.clear(); render(); }
+
+// 工具列
+document.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>{ snap(); st.shape=b.dataset.shape; render(); });
+$('scale').oninput=e=>{ st.scale=+e.target.value; render(); }; $('scale').onpointerdown=()=>snap();
+$('bGrid').onclick=()=>{ grid=!grid; $('bGrid').classList.toggle('on',grid); };
+$('bUndo').onclick=undo; $('bDel').onclick=del; $('bMirror').onclick=mirror; $('bTidy').onclick=tidy;
+document.querySelectorAll('[data-al]').forEach(b=>b.onclick=()=>align(b.dataset.al));
+$('bCopy').onclick=async()=>{ try{ await navigator.clipboard.writeText($('out').value); say('已複製，可以貼給開發者。'); }catch{ $('out').select(); document.execCommand('copy'); say('已複製。'); } };
+$('bDl').onclick=()=>{ const E=buildExport(), a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(E,null,1)],{type:'application/json'}));
+  a.download='搖桿配置_'+((gp&&gp.id.replace(/[^\w一-鿿]+/g,'_').slice(0,30))||'未接')+'.json'; a.click(); };
+$('bImp').onclick=()=>$('fImp').click();
+$('fImp').onchange=async e=>{ const f=e.target.files[0]; if(!f)return; try{ const E=JSON.parse(await f.text()); if(!E.parts)throw 0; snap();
+  st={shape:E.shape||'rc',scale:E.scale||1,parts:E.parts.map((p,i)=>({id:i+1,type:p.type,x:p.x,y:p.y,name:p.name||'',label:p.label||null,bind:p.bind||null,dup:p.dup||null,inv:!!p.inv,swInfo:p.type==='sw'?{pos:p.swPos||[],spring:!!p.swSpring}:undefined}))};
+  seq=st.parts.length+1; sel.clear(); say('已匯入 '+f.name); render(); }catch{ say('這個檔案讀不出來。'); } e.target.value=''; };
+$('bClear').onclick=()=>{ if(!confirm('清空圖上所有零件？'))return; snap(); st.parts=[]; sel.clear(); render(); };
+
+/* ── 搖桿 ── */
+let gpIdx=null, gpListKey='';
+function pollList(){ const L=[...(navigator.getGamepads?navigator.getGamepads():[])].filter(Boolean), key=L.map(g=>g.index+g.id).join('|');
+  if(key!==gpListKey){ gpListKey=key;
+    $('gpSel').innerHTML=L.length?L.map(g=>`<option value="${g.index}">${esc(g.id)}</option>`).join(''):'<option value="">（請接上搖桿，按任一鍵）</option>';
+    if(L.length&&(gpIdx==null||!L.some(g=>g.index===gpIdx))){ gpIdx=L[0].index; onGpChange(L[0]); }
+    if(!L.length)gpIdx=null;
+    if(gpIdx!=null)$('gpSel').value=gpIdx; }
+  return L.find(g=>g.index===gpIdx)||null; }
+$('gpSel').onchange=e=>{ gpIdx=+e.target.value; const g=navigator.getGamepads()[gpIdx]; if(g)onGpChange(g); };
+function onGpChange(g){ bind=null; Object.keys(live).forEach(k=>delete live[k]);
+  if(!load(g.id)){ if(!st.parts.length)st.shape=/startrc|radiomaster|jumper|frsky|rc/i.test(g.id)?'rc':'pad'; }
+  sel.clear(); gp=g; say('已認得：'+esc(g.id)+'。把零件放上去後雙擊（或按「綁定」）來綁定。'); render(); }
+
+let tPrev=performance.now();
+function loop(t){ const dt=Math.min(0.1,(t-tPrev)/1000); tPrev=t;
+  gp=pollList();
+  $('gpInfo').textContent=gp?`軸 ${gp.axes.length} 個、按鈕 ${gp.buttons.length} 個${gp.mapping==='standard'?'（標準手把）':''}`:'';
+  if(gp){ if(bind)tickBind(dt); st.parts.forEach(p=>{ if(p.type==='sw'&&p.bind&&!bind)trackSw(p,dt); });
+    if(_chg){ _chg=false; renderOut(); save(); if(sel.size===1&&$('pInfo')){ const p=st.parts.find(q=>sel.has(q.id)); if(p)$('pInfo').innerHTML=bindInfo(p); } } }
+  liveDraw(); drawRaw(); requestAnimationFrame(loop); }
+
+// 開頁：讀上次的配置
+{ const last=localStorage.getItem(STORE+':last'); if(last)load(last); }
+render(); requestAnimationFrame(loop);
+globalThis.__lay={get st(){return st},get sel(){return sel},startBind,addPart,align,mirror,tidy,buildExport};
+</script>
+</body>
+</html>
