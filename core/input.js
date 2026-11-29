@@ -66,11 +66,12 @@ const _XBOX_ONE_HID_CFG = {
 const _STARTRC_CFG = {  // 依 Xbox 同樣的相對翻轉（yaw/roll 反相取消）；實機驗證後如仍反向，改這裡即可
   axes:{yaw:{i:3,inv:false},throttle:{i:2,inv:false},roll:{i:0,inv:false},pitch:{i:1,inv:false}},
   buttons:{confirm:1,back:1,camCycle:0,pilotCycle:-1,..._OLD_BTN},
-  /* 2026-11-29 照 STARTRC S8 官方說明圖重新對應（axes 0～3＝CH1～CH4，4～7＝CH5～CH8）：
-       CH5 右內 3 段＝視角；CH6 右外 2 段＝返回／暫停；CH7 左外 2 段＝起槳（core/arming.js，真機 ARM 習慣放左上外側）；CH8 左內 3 段＝確認。
-       原本 CH7 當 3 段、CH8 當 2 段（跟實體相反），換飛手站位撥桿拿掉（很少用，改鍵盤 V）。起槳「開」的方向待實機確認，反了把 on 改成 -1。 */
-  axBtns:[{ax:4,type:'3pos',fn:'camCycle'},{ax:5,type:'2pos',fn:'back'},
-          {ax:6,type:'hold',fn:'arm',on:1,mid:0},{ax:7,type:'3pos',fn:'confirm'}],
+  /* 2026-11-29 STARTRC S8（axes 0～3＝CH1～CH4，4～7＝CH5～CH8）。老師實機：從背面照片推的左右是反的 → 正面看：
+       左外＝軸 5（2 段）＝起槳（core/arming.js，真機 ARM 習慣放左上外側）；左內＝軸 4（3 段）＝確認；
+       右內＝軸 7（3 段）＝視角；右外＝軸 6（2 段）＝返回／暫停。換飛手站位撥桿拿掉（很少用，改鍵盤 V）。
+       起槳「開」的方向待實機確認，反了把 on 改成 -1。 */
+  axBtns:[{ax:4,type:'3pos',fn:'confirm'},{ax:5,type:'hold',fn:'arm',on:1,mid:0},
+          {ax:6,type:'2pos',fn:'back'},{ax:7,type:'3pos',fn:'camCycle'}],
   deadzone:0.12,expo:0
 };
 const _PS2_USB_CFG = {

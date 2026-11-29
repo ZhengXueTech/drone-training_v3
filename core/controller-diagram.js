@@ -83,8 +83,8 @@ export function buildDiagram(host,{shape,gp,cfg,edit}){
     // 撥桿開關：四支主軸以外的軸，一軸一格
     const used=new Set(cfg?.axes?Object.values(cfg.axes).map(a=>a.i):[0,1,2,3]);
     const extra=(gp?[...gp.axes.keys()]:[]).filter(i=>!used.has(i)).slice(0,8);
-    // STARTRC S8：照實體位置畫（正面看：左外 CH7、左內 CH8、右內 CH5、右外 CH6；軸 4～7＝CH5～CH8），其他遙控器照軸號排一排
-    const S8X=gp&&/startrc/i.test(gp.id)?{6:120,7:180,4:340,5:400}:null;
+    // STARTRC S8：照實體位置畫（正面看：左外＝軸 5、左內＝軸 4、右內＝軸 7、右外＝軸 6；2026-11-29 老師實機確認左右），其他遙控器照軸號排一排
+    const S8X=gp&&/startrc/i.test(gp.id)?{5:120,4:180,7:340,6:400}:null;
     extra.forEach((ai,k)=>{ const x=(S8X&&S8X[ai])||260+(k-(extra.length-1)/2)*52;
       S.push(G('a'+ai,x,40,`<rect x="${x-9}" y="20" width="18" height="40" rx="9" fill="#11161f" stroke="#56627a" stroke-width="1.5" data-sw="${ai}"/>
         <circle id="sw${ai}" data-y="40" cx="${x}" cy="40" r="7" fill="#dfe4ec"/>`+
