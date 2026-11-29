@@ -54,12 +54,15 @@ class Seat{
     if(m==='switch'){
       const ab=cfg.axBtns.find(b=>b.fn==='arm'), on=((gp.axes[ab.ax]??0)-(ab.mid??0))*(ab.on||1)>0.3;
       if(this._swPrev===null){ this._swPrev=on; this._swBlock=on; }
-      if(!on){ this._swBlock=false; if(this.armed)want=false; }
+      /* 2026-11-29 老師：撥桿和內八手勢兩種都能用。用手勢（或按鍵）起槳時撥桿是「關」的——不能因此馬上停槳；
+         要等撥桿撥到「開」（這時改由撥桿接手），再撥回「關」才停槳。 */
+      if(on&&!this._swPrev&&this.armed&&this.armedBy!=='switch')this.armedBy='switch';
+      if(!on){ this._swBlock=false; if(this.armed&&this.armedBy==='switch')want=false; }
       else if(!this.armed&&!this._swBlock){ if(lowT)want=true; else{ this._swBlock=true; this._warn('油門沒拉到最低，起槳被擋下來了。把起槳撥桿撥回去，油門拉到底，再撥一次'); } }
       this._swPrev=on;
     }
     let gest=false;
-    if(gp&&m!=='switch'){
+    if(gp){   // 手勢：所有搖桿都能用（有起槳撥桿的也可以，2026-11-29）
       const ax=n=>input.gpAxis(gp,n,cfg), t=ax('throttle'), y=ax('yaw'), pi=ax('pitch'), r=ax('roll');
       // 手把搖桿是圓形框，斜角每軸只有約 0.7（11-28 實測 +69%）→ 看「扳得夠遠＋方向在對的那一格」
       const L=Math.hypot(y,t), Rr=Math.hypot(r,pi), Q=0.4;
@@ -77,8 +80,8 @@ class Seat{
       if(e&&!used)want=this._toggleWant(air);
     }
     if(this._kb||this._click){ this._kb=false; this._click=false; want=this._toggleWant(air); }
-    if(want===true&&!this.armed){ if(lowT||m==='switch')this._set(true,air); else{ this._relLock=false; this._warn(m==='kb'?'起槳時不要按油門（往上的鍵）':'起槳時不要推油門'); } }
-    else if(want===false&&this.armed)this._set(false,air);
+    if(want===true&&!this.armed){ if(lowT||m==='switch'){ this.armedBy=(m==='switch'&&cfg&&gp&&this._swPrev)?'switch':'other'; this._set(true,air); } else{ this._relLock=false; this._warn(m==='kb'?'起槳時不要按油門（往上的鍵）':'起槳時不要推油門'); } }
+    else if(want===false&&this.armed){ this._set(false,air); if(this._swPrev)this._swBlock=true; }   // 撥桿還在「開」時用手勢停槳：撥桿要先撥回去，不然下一刻又被撥桿起槳
     if(!this.armed)this._relLock=false;
     this._wT=Math.max(0,(this._wT||0)-dt);
     this._spin=gest&&!this._gLock?Math.min(1,this._g/GEST_T):0;
@@ -171,7 +174,7 @@ export const armHub={
     this._key=key; this._el.className=big?'':'small';
     const Y=this._yName(s), kb=KB_NAME[s.kbCode]||'E';
     const D={
-      switch:['撥起「起槳撥桿」','油門先拉到最低，再撥起槳撥桿（真機也是這樣）。','sw'],
+      switch:['撥起「起槳撥桿」','油門先拉到最低，再撥起槳撥桿（真機也是這樣）。也可以：兩支搖桿往「下、內」扳住，風扇轉起來就放開。','sw'],
       rc:['兩支搖桿往「下、內」扳','油門拉到底，左桿往右下、右桿往左下扳住；看到風扇轉起來、聽到馬達聲（約 1 秒）就放開。','csc'],
       pad:s._yFree?[`按 ${Y} 起槳`,'也可以：兩支搖桿都往「下、內」扳住，風扇轉起來（約 1 秒）就放開（跟遙控器一樣）。','csc']
         :['兩支搖桿往「下、內」扳','左桿扳到右下角、右桿扳到左下角扳住，風扇轉起來（約 1 秒）就放開。','csc'],
