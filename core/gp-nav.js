@@ -109,6 +109,7 @@ function fire(v,k,dt){
 function tick(){
   requestAnimationFrame(tick);
   const now=performance.now(), dt=Math.min(0.1,(now-last)/1000); last=now;
+  if(document.getElementById('ndx-ov')){ hold.reset(); return; }   // 離線 EXE 的「程式設定」開著：手把交給設定畫面
   const gp=input.gamepads()[0];
   if(!gp){ hold.reset(); return; }
   const cfg=gpCfgRead(gp);
@@ -117,7 +118,7 @@ function tick(){
   if(gp.buttons[14]?.pressed)x=-1; if(gp.buttons[15]?.pressed)x=1;
   const yaw=input.gpAxis(gp,'yaw',cfg);
   let ok=false, bk=false;
-  if(cfg&&cfg.profileName){ ok=input.gpFnEdge(gp,'confirm',cfg); bk=input.gpFnEdge(gp,'back',cfg); }
+  if(cfg&&(cfg.profileName||cfg.ctx)){ ok=input.gpFnEdge(gp,'confirm',cfg); bk=input.gpFnEdge(gp,'back',cfg); }
   else{ ok=input.gpBtnEdge(gp,0); bk=input.gpBtnEdge(gp,1); }
   const fx=fire(x,'x',dt), fy=fire(y,'y',dt);
   if(!active&&(fx||fy||ok||bk||Math.abs(yaw)>0.6)){ active=true; ensureFocus(); if(fx||fy)return; }   // 第一下只叫出選取框

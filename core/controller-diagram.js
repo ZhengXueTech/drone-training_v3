@@ -11,7 +11,7 @@
    功能標籤照設定檔；按鈕按下、撥桿撥動、桿子推動都會即時顯示。
    不依賴 three.js。
    ============================================================ */
-import { DEF_BTN, handSwapFor } from './input.js';
+import { DEF_BTN, handSwapFor, camLocked } from './input.js';
 
 export const SHAPES=[['pad-asym','手把（左桿在上）'],['pad-sym','手把（雙桿在下）'],['rc','遙控器']];
 export const FN_LABEL={arm:'🔓起槳',confirm:'確認',back:'返回／暫停',gear:'檔位',mode:'模式',camCycle:'視角',pilotCycle:'站位',
@@ -40,7 +40,8 @@ export function fnMap(cfg){
   if(!btn[3]&&!Object.values(ax).flat().includes('arm')&&!(cfg?.buttons?.arm>=0)&&!cfg?.profileName)btn[3]=['arm'];
   return {btn,ax};
 }
-const lab=fns=>fns.map(f=>FN_LABEL[f]).join('／');
+let _camLk=false;
+const lab=fns=>fns.map(f=>FN_LABEL[f]+(f==='camCycle'&&_camLk?'🔒':'')).join('／');
 
 /* 2026-11-29 換成老師確認的新風格（跟 S8／Xbox／PS 示意圖同一套：深色機身漸層、搖桿座＋立體搖桿頭、彩色按鍵）。位置座標不變。 */
 const BODY='M96,58 Q120,44 160,44 L230,47 Q260,52 290,47 L360,44 Q400,44 424,58 L462,128 Q492,178 494,226 Q496,272 460,284 Q430,292 410,264 L374,222 Q260,208 146,222 L110,264 Q90,292 60,284 Q24,272 26,226 Q28,178 58,128 Z';
@@ -60,6 +61,7 @@ function padPos(shape){
 }
 
 export function buildDiagram(host,{shape,gp,cfg,edit}){
+  _camLk=gp?camLocked(gp):false;   // 視角鎖住：圖上的「視角」加 🔒
   const map=fnMap(cfg), std=gp&&gp.mapping==='standard';
   const S=[]; const T=(x,y,t,a='middle',c='#FFC85C',s=11)=>`<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-size="${s}">${t}</text>`;
   const BTN=(i,x,y,r=13)=>`<circle data-b="${i}" data-off="#2b3344" cx="${x}" cy="${y}" r="${r}" fill="#2b3344" stroke="#56627a" stroke-width="1.5"/>`;
@@ -83,17 +85,18 @@ export function buildDiagram(host,{shape,gp,cfg,edit}){
     // 撥桿開關：四支主軸以外的軸，一軸一格
     const used=new Set(cfg?.axes?Object.values(cfg.axes).map(a=>a.i):[0,1,2,3]);
     const extra=(gp?[...gp.axes.keys()]:[]).filter(i=>!used.has(i)).slice(0,8);
-    // STARTRC S8：照實體位置畫（正面看：左外＝軸 5、左內＝軸 4、右內＝軸 7、右外＝軸 6；2026-11-29 老師實機確認左右），其他遙控器照軸號排一排
-    const S8X=gp&&/startrc/i.test(gp.id)?{5:120,4:180,7:340,6:400}:null;
+    // STARTRC S8：照實體位置畫（正面看：左外＝軸 5、左內＝軸 6、右內＝軸 4、右外＝軸 7；2026-11-29 老師用外觀配置頁實機量到），其他遙控器照軸號排一排
+    const S8X=gp&&/startrc/i.test(gp.id)?{5:120,6:180,4:340,7:400}:null;
     extra.forEach((ai,k)=>{ const x=(S8X&&S8X[ai])||260+(k-(extra.length-1)/2)*52;
       S.push(G('a'+ai,x,40,`<rect x="${x-9}" y="20" width="18" height="40" rx="9" fill="#11161f" stroke="#56627a" stroke-width="1.5" data-sw="${ai}"/>
         <circle id="sw${ai}" data-y="40" cx="${x}" cy="40" r="7" fill="#dfe4ec"/>`+
-        T(x,13,(cfg?.labels?.['a'+ai]?cfg.labels['a'+ai]+'：':'')+(map.ax[ai]?lab(map.ax[ai]):(cfg?.labels?.['a'+ai]?'':'撥桿'+ai)),'middle',map.ax[ai]?'#facc15':'#8a97ad',10))); });
+        T(x,13,cfg?.dualLabel?.['a'+ai]||((!S8X&&cfg?.labels?.['a'+ai]?cfg.labels['a'+ai]+'：':'')+(map.ax[ai]?lab(map.ax[ai]):(cfg?.labels?.['a'+ai]?'':'撥桿'+ai))),'middle',map.ax[ai]?'#facc15':'#8a97ad',10))); });
     // 按鈕：一顆一個圓，照編號排
     const nb=Math.min(gp?gp.buttons.length:0,16);
     for(let i=0;i<nb;i++){ const x=260+(i-(nb-1)/2)*27;
-      S.push(G('b'+i,x,262,BTN(i,x,262,9)+T(x,266,i,'middle','#B4C3D8',9)+
-        (map.btn[i]?T(x,288+(i%2)*11,(cfg?.labels?.['b'+i]?cfg.labels['b'+i]+'：':'')+lab(map.btn[i]),'middle','#facc15',10):''))); }
+      const big=S8X&&i===0;   // S8 中央圓鍵畫大一點
+      S.push(G('b'+i,x,262,BTN(i,x,262,big?17:9)+(big?T(x,267,'中央','middle','#B4C3D8',10):T(x,266,i,'middle','#B4C3D8',9))+
+        (map.btn[i]?T(x,big?298:288+(i%2)*11,cfg?.dualLabel?.['b'+i]||((cfg?.labels?.['b'+i]?cfg.labels['b'+i]+'：':'')+lab(map.btn[i])),'middle','#facc15',10):''))); }
   }else{
     const P=padPos(shape);
     S.push(DEFS);
@@ -132,6 +135,7 @@ export function buildDiagram(host,{shape,gp,cfg,edit}){
   }
   // 沒指派到搖桿上的功能 → 提醒用鍵盤
   const have=new Set([...Object.values(map.btn),...Object.values(map.ax)].flat());
+  if(cfg?.dualLabel){ have.add('action'); have.add('confirm'); }   // S8：左內撥桿飛行中＝動作
   const miss=Object.keys(DEF_BTN).filter(f=>!have.has(f));
   host.innerHTML=`<svg viewBox="0 0 520 300" style="width:100%;max-width:560px;display:block;margin:0 auto;font-family:inherit">${S.join('')}</svg>
     <p class="sub" style="text-align:center;margin:4px 0 0">左桿：${capL}　｜　右桿：${capR}${fnBased&&shape!=='rc'?'':''}${shape==='rc'?'（以美國手顯示）':''}</p>
@@ -146,7 +150,9 @@ export function buildDiagram(host,{shape,gp,cfg,edit}){
       host.querySelectorAll('[data-b]').forEach(el=>{ const on=!!gp.buttons[+el.dataset.b]?.pressed;
         el.setAttribute('fill',on?'#F2F6FB':(el.dataset.off||'#2b3344')); el.setAttribute('stroke',on?'#34D3A6':(el.tagName==='rect'?'#56627a':'#0d1118')); });
       host.querySelectorAll('[data-sw]').forEach(el=>{ const i=+el.dataset.sw, k=q('#sw'+i), v=gp.axes[i]??0;
-        if(k){ k.setAttribute('cy',40-Math.max(-1,Math.min(1,v))*11); k.setAttribute('fill',Math.abs(v)>0.3?'#34D3A6':'#dfe4ec'); } });
+        // swUp：撥上是 +1 還是 −1（S8＝−1）；按住型（起槳、檔位）只有「開」那一邊亮綠
+        const up=cfg?.swUp||1, ab=cfg?.axBtns?.find(x=>x.ax===i), lit=ab&&ab.type==='hold'?(v-(ab.mid??0))*(ab.on||1)>0.3:Math.abs(v)>0.3;
+        if(k){ k.setAttribute('cy',40-Math.max(-1,Math.min(1,v*up))*11); k.setAttribute('fill',lit?'#34D3A6':'#dfe4ec'); } });
       const ax=n=>input.gpAxis(gp,n,cfg);
       if(fnBased){ dot('L',ax('yaw'),ax('throttle')); dot('R',ax('roll'),ax('pitch')); }
       else{ // 實體位置：找出軸 0～3 各是哪個功能，用正規化後的值（方向已校正：上／右為正）

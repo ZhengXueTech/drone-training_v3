@@ -92,6 +92,7 @@ kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
       </div>
       <svg id="stage" viewBox="0 0 900 600"></svg>
       <div id="status">把右邊的零件拖到外觀上，或點一下零件加到圖上。</div>
+      <div class="sub" style="margin-top:6px">開始綁定前的歸零姿勢：<b>左桿</b> 油門拉到最下面、轉向放開；<b>右桿</b> 放開讓它自己回中。</div>
       <div class="sub" style="margin-top:6px">操作：拖曳＝移動｜<kbd>Shift</kbd>＋點＝多選｜空白處拖＝框選｜雙擊零件＝綁定｜方向鍵＝微調（<kbd>Shift</kbd> 一次 10）｜<kbd>Delete</kbd>＝刪除｜<kbd>Esc</kbd>＝取消綁定</div>
     </div>
 
@@ -227,7 +228,7 @@ function refreshPart(p){ const g=svg.querySelector(`[data-id="${p.id}"]`); if(g)
 function bindInfo(p){
   const b=p.bind; if(!b)return bind&&bind.id===p.id?'':'還沒綁定。按「綁定」後動一下這個零件。';
   let s='';
-  if(p.type==='stick')s=`上下＝軸 ${b.y.i}（往上推 ${b.y.s>0?'＋':'－'}）；左右＝軸 ${b.x.i}（往右推 ${b.x.s>0?'＋':'－'}）`;
+  if(p.type==='stick')s=`上下＝軸 ${b.y.i}（往上推 ${b.y.s>0?'＋':'－'}${b.y.free?'，無定位：放手停在原處':''}）；左右＝軸 ${b.x.i}（往右推 ${b.x.s>0?'＋':'－'}）`;
   else if(b.a!=null)s=`軸 ${b.a}${p.type==='btn'?'（按下 '+(b.on>0?'＋':'－')+'）':''}`;
   else if(b.bs)s='按鈕 '+b.bs.join('、');
   else s='按鈕 '+b.b;
@@ -265,7 +266,7 @@ function startBind(p){
   sel=new Set([p.id]); render(); bindPrompt();
 }
 function bindPrompt(){ if(!bind)return; const p=st.parts.find(q=>q.id===bind.id), nm=p.name?'「'+p.name+'」':'';
-  const m={stick:{y:`把這支蘑菇頭${nm}<b>往上推到底</b>，停住…`,x:`再把它<b>往右推到底</b>，停住…`},
+  const m={stick:{y:`把這支蘑菇頭${nm}<b>往上推到底</b>，停住…（無定位的油門桿：先拉到最下面再按綁定，然後推到最上面）`,x:`再把它<b>往右推到底</b>，停住…`},
     btn:{wait:`按一下這顆按鈕${nm}…`},sw:{wait:`把這支撥桿${nm}<b>撥到另一邊</b>…`}}[bind.type][bind.phase]||'抓到了，記錄中…';
   say('🎯 '+m+'　<button id="bCancel" style="padding:2px 8px;font-size:12px">取消（Esc）</button>',true);
   $('bCancel').onclick=cancelBind; }
@@ -283,6 +284,7 @@ function tickBind(dt){
     if(bind.cand!==best){ bind.cand=best; bind.t=0; }
     bind.t+=dt; if(bind.t<0.35)return;
     const r={i:best,s:Math.sign(bd),rest:+B.axes[best].toFixed(3)};
+    if(bind.phase==='y'&&Math.abs(B.axes[best])>0.8){ r.free=true; r.rest=0; }   // 無定位（油門）：放手停在最下面，不回中 → 圖上照絕對位置畫
     if(bind.phase==='y'){ bind.res.y=r; bind.phase='x'; bind.t=0; bind.cand=null; bind.base=null; bindPrompt(); return; }
     snap(); p.bind={y:bind.res.y,x:r}; p.dup=null; bind=null; say('✅ 蘑菇頭綁好了。推推看，圖上的頭會跟著動。'); render(); return;
   }
@@ -317,7 +319,7 @@ function say(h,b){ $('status').innerHTML=h; $('status').classList.toggle('bind',
 function liveDraw(){
   for(const p of st.parts){ const b=p.bind; if(!b||!gp)continue;
     if(p.type==='stick'){ const k=$('k'+p.id); if(!k)continue;
-      const f=r=>Math.max(-1,Math.min(1,(gp.axes[r.i]-r.rest)*r.s));
+      const f=r=>Math.max(-1,Math.min(1,(gp.axes[r.i]-(r.free?0:r.rest))*r.s));
       k.setAttribute('cx',(f(b.x)*42).toFixed(1)); k.setAttribute('cy',(-f(b.y)*42).toFixed(1)); }
     else if(p.type==='btn'){ const d=$('d'+p.id); if(!d)continue;
       const on=b.b!=null?!!gp.buttons[b.b]?.pressed:(gp.axes[b.a]-b.rest)*b.on>0.5;
@@ -368,7 +370,7 @@ function renderOut(){
   E.parts.forEach(p=>{ const nm=p.name?'「'+p.name+'」':'', b=p.bind;
     let s=`${p.no}. ${{stick:'蘑菇頭',btn:'按鈕',sw:'撥桿'}[p.type]}${nm}${p.label?'（字：'+(LABELS[p.label.kind]?LABELS[p.label.kind].name+' ':'')+p.label.text+'）':''}　位置：${p.where}　→ `;
     if(!b)s+='未綁定';
-    else if(p.type==='stick')s+=`上下＝軸 ${b.y.i}（往上推 ${b.y.s>0?'＋':'－'}）、左右＝軸 ${b.x.i}（往右推 ${b.x.s>0?'＋':'－'}）`;
+    else if(p.type==='stick')s+=`上下＝軸 ${b.y.i}（往上推 ${b.y.s>0?'＋':'－'}${b.y.free?'，無定位':''}）、左右＝軸 ${b.x.i}（往右推 ${b.x.s>0?'＋':'－'}）`;
     else if(b.a!=null)s+='軸 '+b.a;
     else s+='按鈕 '+(b.bs?b.bs.join('＋'):b.b);
     if(p.type==='sw'&&b)s+=`，${p.swKind}${p.swPos.length?'（停過 '+p.swPos.join('／')+'）':''}`;

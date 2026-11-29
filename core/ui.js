@@ -143,6 +143,12 @@ export class UI{
       const at=buttons.findIndex(b=>navAdded.includes(b.id)||b.id==='b-keys'||b.id==='b-hand');
       buttons=at<0?[...buttons,ab]:[...buttons.slice(0,at),ab,...buttons.slice(at)];
     }
+    // 2026-11-29 視角鎖住時的換視角入口：暫停選單「🎥 切換視角」（送出鍵盤 C，跟各關的 C 鍵同一套）；多人分割畫面（-pk）各自換，不放
+    if(/暫停/.test(title)&&!/-pk\.html|t01-checklist/.test(location.pathname)&&!buttons.some(b=>b.id==='b-cam')){
+      const cb={id:'b-cam',label:'🎥 切換視角',onClick:()=>{ try{ dispatchEvent(new KeyboardEvent('keydown',{code:'KeyC',key:'c'})); }catch{} }};
+      const at=buttons.findIndex(b=>navAdded.includes(b.id)||b.id==='b-keys'||b.id==='b-hand'||b.id==='b-audio');
+      buttons=at<0?[...buttons,cb]:[...buttons.slice(0,at),cb,...buttons.slice(at)];
+    }
     if(summary!=null||settings)return this._showPanel({title,html,buttons,align,summary,tags,rules,settings:settings||[],navAdded,keepFocus});
     const bg=document.createElement('div');
     bg.className='nd-modal-bg'+(align==='top'?' nd-modal-bg--top':'');

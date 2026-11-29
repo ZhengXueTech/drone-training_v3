@@ -325,7 +325,7 @@ function render0(){
     S.innerHTML=`<h2>第 2 步：放開歸零</h2><p>抓到：<b class="ok">${esc(st.gpId)}</b></p>
       <p id="recog">${rg.html}</p>${rg.note?`<p class="sub">${rg.note}</p>`:''}
       <p class="big">${rg.known?'要重新設定的話：':''}雙手放開所有搖桿，然後按下面的按鈕</p>
-      <p class="sub">遙控器的油門桿不會自己彈回來沒關係，放著就好。</p><div id="sg"></div>
+      <div class="rest-tip" style="margin:8px 0;padding:8px 12px;border:1px solid var(--line,#35507A);border-radius:10px;line-height:1.7">歸零姿勢：<br>・<b>左桿</b>：油門拉到<b class="warn">最下面</b>，轉向（左右）放開<br>・<b>右桿</b>：放開，讓它自己回中<br><span class="sub">手把的左桿會自己回中，放開就好；遙控器（例如 S8）的油門桿不會回中，要拉到最下面。</span></div><div id="sg"></div>
       <div class="row"><button class="primary" id="b-rest">✋ 我已經放開了${rg.known?'，重新設定':''}</button><button id="b-again">換一支搖桿</button>${rg.known?'<a class="btn" href="../index.html">不用設定，回入口</a>':''}</div>`;
     // 讀 0.8 秒取平均：有些搖桿（PS5、穿越機手把）放開時數值會在 0 附近一直跳，只讀一瞬間會讀到偏的
     $('b-rest').onclick=()=>{ const gp=curGp(); if(!gp||st.sampling)return;
@@ -694,7 +694,7 @@ setTimeout(renderList,800);                 // 等資料夾設定檔讀完再刷
 /* ── v3 快速檢查（2026-11-17）──
    認得的搖桿（Xbox／PS／Switch 標準手把、內建支援、這台電腦或老師已經設好的）→ 直接顯示「可以飛了」＋即時測試；
    不順手可以按「重新設定」進 9 步精靈。認不得的 → 自動打開精靈。老師功能、已存設定收進「進階」。 */
-import { InputManager, gpCfgRead } from '../core/input.js';
+import { InputManager, gpCfgRead, camLocked, setCamLock } from '../core/input.js';
 import { profileFor, profileSource } from '../core/controller-profiles.js';
 import { buildDiagram as qDiagram, shapeFor as qShape } from '../core/controller-diagram.js';   // 2026-11-29 快速區改用新的手把／遙控器示意圖（跟按鍵圖同一張）
 const $=id=>document.getElementById(id);
@@ -725,8 +725,12 @@ function paint(gp){
     <div class="row" style="justify-content:center;margin-top:20px">
       <a class="btn primary" href="../index.html">▶ 開始飛行</a>
       <button id="q-redo">方向不對、按鍵不順手？重新設定</button></div>
-    <p class="sub" style="text-align:center">重新設定只存在這台電腦，隨時可以刪掉、回到原本的配置。</p>`;
+    <p class="sub" style="text-align:center">重新設定只存在這台電腦，隨時可以刪掉、回到原本的配置。</p>
+    <div class="row" style="justify-content:center;margin-top:10px"><button id="q-camlock"></button></div>
+    <p class="sub" style="text-align:center">鎖住時，飛行中按到視角鍵／撥到視角撥桿不會換畫面；要換視角：暫停選單的「🎥 切換視角」或鍵盤 C。</p>`;
   $('q-redo').onclick=showWiz;
+  const clPaint=()=>{ const on=camLocked(gp); $('q-camlock').textContent=on?'🎥 視角鍵：🔒 鎖住（按一下改成開啟）':'🎥 視角鍵：🔓 開啟（按一下改成鎖住）'; };
+  clPaint(); $('q-camlock').onclick=()=>{ setCamLock(!camLocked(gp)); clPaint(); const cfg=gpCfgRead(gp); qd=qDiagram($('q-diag'),{shape:qShape(gp,cfg),gp,cfg}); };
   { const cfg=gpCfgRead(gp); qd=qDiagram($('q-diag'),{shape:qShape(gp,cfg),gp,cfg}); }
 }
 let qd=null;

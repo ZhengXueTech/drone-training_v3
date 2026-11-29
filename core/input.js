@@ -63,17 +63,45 @@ const _XBOX_ONE_HID_CFG = {
   axes:{yaw:{i:0,inv:false},throttle:{i:1,inv:true},roll:{i:2,inv:false},pitch:{i:3,inv:true}},
   buttons:{confirm:0,back:1,camCycle:9,pilotCycle:8},deadzone:0.12,expo:0
 };
-const _STARTRC_CFG = {  // 依 Xbox 同樣的相對翻轉（yaw/roll 反相取消）；實機驗證後如仍反向，改這裡即可
+/* 2026-11-29 STARTRC S8（axes 0～3＝CH1～CH4）。老師用「搖桿外觀配置」頁實機量到（正面看）：
+     左外＝軸 5（2 段）、左內＝軸 6（3 段）、右內＝軸 4（3 段）、右外＝軸 7（2 段）、中央圓鍵＝按鈕 0；
+     撥桿沒有重複回報成按鈕；按鈕 1～7 實體不存在（示意圖藏起來）。撥桿撥上＝−1。
+   老師定案的功能（同一個開關在「選單裡」和「飛行中」做不同的事，兩種情況不會同時發生）：
+     中央鍵：選單＝確認｜飛行＝暫停
+     左外 2 段：起槳／停槳（撥上＝起槳）
+     右外 2 段：檔位（撥上＝二檔快、撥下＝一檔穩）
+     左內 3 段：選單＝返回｜飛行＝動作（噴藥、熱成像…），撥任何一下算一次
+     右內 3 段：視角（撥任何一下換一個；可在搖桿設定頁鎖住） */
+const _S8_BASE={
   axes:{yaw:{i:3,inv:false},throttle:{i:2,inv:false},roll:{i:0,inv:false},pitch:{i:1,inv:false}},
-  buttons:{confirm:1,back:1,camCycle:0,pilotCycle:-1,..._OLD_BTN},
-  /* 2026-11-29 STARTRC S8（axes 0～3＝CH1～CH4，4～7＝CH5～CH8）。老師實機：從背面照片推的左右是反的 → 正面看：
-       左外＝軸 5（2 段）＝起槳（core/arming.js，真機 ARM 習慣放左上外側）；左內＝軸 4（3 段）＝確認；
-       右內＝軸 7（3 段）＝視角；右外＝軸 6（2 段）＝返回／暫停。換飛手站位撥桿拿掉（很少用，改鍵盤 V）。
-       起槳「開」的方向待實機確認，反了把 on 改成 -1。 */
-  axBtns:[{ax:4,type:'3pos',fn:'confirm'},{ax:5,type:'hold',fn:'arm',on:1,mid:0},
-          {ax:6,type:'2pos',fn:'back'},{ax:7,type:'3pos',fn:'camCycle'}],
+  throttleType:'bottom',   // 油門桿無定位（放手停在原處）：歸零校準時不拿它當靜止位，放在最下面就好
+  hide:['b1','b2','b3','b4','b5','b6','b7'],
+  layout:{b0:[95,-92]},    // 示意圖：按鈕 0 從底下那排移到正中間（中央圓鍵的位置）
+  dualLabel:{b0:'確認／暫停',a6:'返回／動作'},
+  labels:{b0:'中央鍵',a5:'左外撥桿',a6:'左內撥桿',a4:'右內撥桿',a7:'右外撥桿'},   // 畫面按鍵提示用的名字   // 示意圖：一個開關兩種用途時直接寫兩個
+  swUp:-1,                 // 撥桿撥上＝−1（示意圖照實體方向畫）
+  ctx:true,                // 依「選單／飛行」換配置（gpCfgRead 挑）
   deadzone:0.12,expo:0
 };
+const _S8_SW=[{ax:5,type:'hold',fn:'arm',on:-1,mid:0},{ax:7,type:'hold',fn:'gear',on:-1,mid:0},{ax:4,type:'3pos',fn:'camCycle'}];
+const _S8_OFF={pilotCycle:-1,crouch:-1,mode:-1,selfLevel:-1,gear:-1};
+const _S8_MENU={..._S8_BASE,buttons:{confirm:0,back:-1,camCycle:-1,action:-1,..._S8_OFF},
+  axBtns:[..._S8_SW,{ax:6,type:'toggle',fn:'back'}]};
+const _S8_FLY={..._S8_BASE,buttons:{confirm:-1,back:0,camCycle:-1,action:-1,..._S8_OFF},
+  axBtns:[..._S8_SW,{ax:6,type:'toggle',fn:'action'}]};
+/* 現在是不是「選單」：沒有關卡引擎的頁面（首頁、精靈、大廳）或關卡裡有選單／暫停畫面開著 */
+export function menuCtx(){ return !globalThis.__ndEngine||!!(globalThis.__ndUI&&globalThis.__ndUI.modalOpen); }
+const _STARTRC_CFG=_S8_MENU;   // 舊名稱保留（其他地方若有引用）
+/* 視角鍵鎖：老師在搖桿設定頁切換（nd.settings.camLock＝'1' 鎖住／'0' 開啟）；沒設定時，手把預設鎖住、遙控器（撥桿多）預設開啟。
+   鎖住時搖桿的視角鍵／撥桿不換視角；要換視角：暫停選單的「🎥 切換視角」或鍵盤 C。 */
+const CAM_LOCK='nd.settings.camLock';
+export function camLocked(gp){
+  let v=null; try{ v=localStorage.getItem(CAM_LOCK); }catch{}
+  if(v==='1')return true; if(v==='0')return false;
+  const cfg=gp?gpCfgRead(gp):null;
+  return !((cfg&&cfg.throttleType==='bottom')||(gp&&/startrc|radiomaster|edgetx|opentx|frsky|jumper|tx16|boxer|zorro|pocket/i.test(gp.id)));
+}
+export function setCamLock(on){ try{ localStorage.setItem(CAM_LOCK,on?'1':'0'); }catch{} }
 const _PS2_USB_CFG = {
   axes:{yaw:{i:0,inv:false},throttle:{i:1,inv:true},roll:{i:5,inv:false},pitch:{i:2,inv:true}},
   buttons:{confirm:2,back:1,camCycle:9,pilotCycle:8,..._OLD_BTN,crouch:6},
@@ -86,7 +114,7 @@ export function gpCfgRead(gp){
   const prof=profileFor(gp);
   if(prof) return profileToCfg(prof);
   const id = gp.id.toLowerCase();
-  if(id.includes('startrc'))                                        return _STARTRC_CFG;
+  if(id.includes('startrc'))                                        return menuCtx()?_S8_MENU:_S8_FLY;
   if(id.includes('xinput'))                                         return _XBOX_360_CFG;
   if(id.includes('hid-compliant')||id.includes('standard gamepad')) return _XBOX_ONE_HID_CFG;
   if(id.includes('0810'))                                           return _PS2_USB_CFG;
@@ -288,6 +316,7 @@ export class InputManager{
   }
   gpBtn(gp,name,cfg){
     cfg=cfg||gpCfgRead(gp);
+    if(name==='camCycle'&&camLocked(gp))return false;
     const def=DEF_BTN;
     if(cfg&&cfg.axBtns){
       const ab=cfg.axBtns.find(b=>b.fn===name);
@@ -328,6 +357,7 @@ export class InputManager{
      每幀呼叫一次即可，回傳「這一幀剛觸發」。 */
   gpFnEdge(gp,name,cfg){
     cfg=cfg||gpCfgRead(gp);
+    if(name==='camCycle'&&camLocked(gp))return false;
     if(cfg&&cfg.axBtns&&cfg.axBtns.find(b=>b.fn===name))
       return this.gpBtn(gp,name,cfg);
     const def=DEF_BTN;
@@ -365,9 +395,13 @@ export class InputManager{
     // 2026-10-07「返回＝暫停」：手把的返回鍵在飛行中當暫停用。每一關本來就聽鍵盤 Esc 來暫停／繼續，
     // 所以這裡在「剛按下返回鍵」時送出一個 Esc，全站關卡不用逐關改。開始畫面／結算畫面各關自己會忽略。
     if(this.backPauses){
-      let now=false;
-      for(const gp of this.gamepads()) if(this.gpBtn(gp,'back')) now=true;
+      let now=false, bbi=null;
+      for(const gp of this.gamepads()) if(this.gpBtn(gp,'back')){ now=true; const c=gpCfgRead(gp), bi=c?.buttons?.back; if(bi!=null&&bi>=0&&!c.axBtns?.some(x=>x.fn==='back'))bbi=[gp,bi]; }
+      // S8：同一顆中央鍵在選單＝確認、飛行＝暫停。剛從選單回到飛行時鍵還按著，不能馬上又當暫停 → 情境一換就重新等放開
+      const ctx=menuCtx(); if(ctx!==this._ctxPrev){ this._ctxPrev=ctx; this._backPrev=now; }
       if(now&&!this._backPrev){
+        // 暫停畫面一打開，同一顆鍵在選單裡是「確認」：先記成「已經按著」，要放開再按才算確認（不然一按暫停就馬上按到「繼續」）
+        if(bbi)this._btnPrev[bbi[0].id+'_b'+bbi[1]]=true;
         if(globalThis.__ndKeysHide) globalThis.__ndKeysHide();        // 按鍵圖開著：返回鍵只關掉它，不動暫停狀態
         else try{ dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',key:'Escape'})); }catch{}
       }
@@ -491,7 +525,7 @@ export class InputManager{
       // D-pad（standard mapping b12-15）
       if(gp.buttons[12]?.pressed)ay=-1; if(gp.buttons[13]?.pressed)ay=1;
       if(gp.buttons[14]?.pressed)ax=-1; if(gp.buttons[15]?.pressed)ax=1;
-      if(cfg&&cfg.profileName){     // 有設定檔：確認／返回照設定檔（遙控器的按鈕編號跟標準手把不同）
+      if(cfg&&(cfg.profileName||cfg.ctx)){     // 有設定檔（或 S8 這種依情境換配置的內建設定）：確認／返回照設定（遙控器的按鈕編號跟標準手把不同）
         if(this.gpFnEdge(gp,'confirm',cfg)) out.confirm=true;
         if(this.gpFnEdge(gp,'back',cfg)) out.back=true;
       }else{
