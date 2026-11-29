@@ -224,7 +224,7 @@
     <div class="head"><div><div class="kicker">課堂</div><h2>全班一起來</h2></div><span class="st">一台電腦投影、輪流上場；成績進班級排行榜</span></div>
     <div class="stagewrap">
     <div class="stage"><h3>① 上課前</h3><div class="cgrid">
-      <button class="cc" id="b-login" type="button"><span class="ci">☁</span><b>班級登入</b><small>用老師給的班級代碼登入，飛完的成績會自動上傳到班級。</small></button>
+      <button class="cc" id="b-login" type="button"><span class="ci">☁</span><b>班級登入</b><small>掃老師的班級 QR 碼，或在這裡輸入老師代碼登入；飛完的成績會自動上傳到班級。</small></button>
     </div></div>
     <div class="stage"><h3>② 上課中</h3><div class="cgrid">
       <a class="cc" href="pages/pk-turn.html"><span class="ci">🔁</span><b>輪流挑戰賽</b><small>一支搖桿輪流上場，同一關比分數；投影用。</small></a>
@@ -239,6 +239,17 @@
   </div>
 </section>
 </div>
+
+<dialog id="dlg-login" style="border:1px solid var(--line);border-radius:20px;background:var(--card);color:var(--ink);padding:22px 24px;max-width:420px;width:92vw">
+  <form method="dialog" style="display:flex;flex-direction:column;gap:12px;margin:0">
+    <h3 style="margin:0;font-size:22px">☁ 班級登入</h3>
+    <p style="margin:0;color:var(--sub);font-size:14px;line-height:1.6">輸入老師給的「老師代碼」（小紙條或班級 QR 碼旁邊）。有班級 QR 碼的話，直接用手機或平板掃比較快。</p>
+    <label style="font-size:14px">老師代碼<input id="dl-code" maxlength="8" autocomplete="off" style="display:block;width:100%;margin-top:4px;font:inherit;font-size:20px;letter-spacing:3px;text-transform:uppercase;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card2);color:var(--ink)"></label>
+    <label style="font-size:14px">班級（選填，例：701）<input id="dl-room" maxlength="10" autocomplete="off" style="display:block;width:100%;margin-top:4px;font:inherit;font-size:18px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card2);color:var(--ink)"></label>
+    <div id="dl-msg" style="color:#fbbf24;font-size:14px;min-height:1em"></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button id="dl-cancel" class="btn sec sm" type="button">取消</button><button id="dl-ok" class="btn pri sm" type="submit">下一步：座號與登入碼</button></div>
+  </form>
+</dialog>
 
 <footer class="v3-foot"><span>開發：新北市立中正國民中學 何政學教師｜推廣：新北市立中正國中自造教育及科技中心</span><span><a href="pages/about.html" style="color:inherit">授權：CC BY-NC-SA 4.0（作者自主開發，歡迎各校非商業使用）</a></span></footer>
 
@@ -351,7 +362,22 @@ import('./core/audio.js').then(async({sfx})=>{
   $('b-snd').addEventListener('click',()=>{ sfx.toggle(); lab(); if(sfx.enabled){ sfx.play('click'); mu.musicStart(); } else mu.musicStop(); });
   lab(); mu.musicAuto();
 }).catch(()=>{});
-$('b-login').addEventListener('click',()=>mountLogin(true));
+/* 班級登入（2026-11-29 老師：按了沒反應）：沒掃過班級 QR 的電腦（公開版沒有雲端網址）→ 問老師代碼，
+   用中心網址（data/cloud-config.json 的 profilesUrl）走跟 QR 一樣的流程 ?gas=&cls=（&room=）；已經連上班級就直接開登入框 */
+$('b-login').addEventListener('click',async()=>{
+  try{ const api=await import('./core/cloud-api.js'); await api.cloudInit(); if(api.classIsV3()){ mountLogin(true); return; } }catch{}
+  $('dlg-login').showModal(); $('dl-code').focus();
+});
+$('dl-ok').addEventListener('click',async e=>{
+  e.preventDefault();
+  const code=$('dl-code').value.trim().toUpperCase(), room=$('dl-room').value.trim(), msg=$('dl-msg');
+  if(!/^[A-Z0-9]{3,8}$/.test(code)){ msg.textContent='老師代碼是 3～8 個英文或數字，請看老師給的小紙條。'; return; }
+  let gas=''; try{ gas=JSON.parse(localStorage.getItem('nd.settings.gasUrl'))||''; }catch{}
+  if(!gas){ try{ const c=await (await fetch('data/cloud-config.json',{cache:'no-store'})).json(); gas=c.gasUrl||c.profilesUrl||''; }catch{} }
+  if(!gas){ msg.textContent='這台電腦沒有設定雲端，請請老師用班級 QR 碼開啟。'; return; }
+  location.href='index.html?gas='+encodeURIComponent(gas)+'&cls='+encodeURIComponent(code)+(room&&room.length<=10?'&room='+encodeURIComponent(room):'')+'#mode-class';
+});
+$('dl-cancel').addEventListener('click',e=>{ e.preventDefault(); $('dlg-login').close(); });
 
 /* 動態背景：載入失敗（舊電腦沒有 WebGL）就算了，首頁照常可用 */
 import('./core/home-bg.js').then(m=>m.startHomeBg(document.getElementById('bg'))).catch(()=>{});
