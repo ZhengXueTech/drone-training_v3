@@ -11,7 +11,6 @@
    不依賴 three.js。
    ============================================================ */
 import { LEVELS } from '../data/levels-manifest.js';
-import { CATEGORIES } from '../data/level-categories.js';
 import { progress } from '../data/progress.js';
 import { CHAPTERS } from '../data/chapters.js';   // 2026-11-28 首頁章節：回首頁時直接打開這一關所屬的章節
 
@@ -26,7 +25,6 @@ export function currentLevel(){
   if(!here||!here.startsWith('levels/'))return null;
   return LEVELS.find(l=>bare(l.playFile||l.file)===here)||null;
 }
-const catOf=lv=>CATEGORIES.find(c=>c.match(lv))||null;
 const chHash=lv=>{ const c=lv&&CHAPTERS.find(c=>c.levels.includes(lv.id)); if(c)return '#ch-'+c.id; return lv&&(lv.modes||[]).some(m=>m==='pvp'||m==='pk-live')?'#mode-pvp':'#exp'; };   // 2026-11-29 對戰關卡回首頁＝對戰模式
 
 /* 進關卡時記下「從哪一頁來的」。重新整理、從上一關按「下一關」過來＝沿用原本記的。 */
@@ -46,7 +44,7 @@ export function listTarget(){
   const lv=currentLevel();
   let from=null; try{ from=JSON.parse(sessionStorage.getItem(KEY)||'null'); }catch{}
   let href=from&&from.href, p=bare(href||'');
-  // v3：還沒搬過來的 v2 關卡分類頁（pages/levels-*.html）一律改回 v3 首頁的飛行路線
+  // 舊的 v2 關卡分類頁（pages/levels-*.html，2026-11-29 已改成轉址頁）一律改回 v3 首頁對應的章節
   if(!href||p.startsWith('pages/levels-')){ href='index.html'; p='index.html'; }
   const isHome=(p===''||p==='index.html');
   const label=isHome?'回首頁':p==='pages/pairing.html'?'回配對大廳':'回關卡列表';
@@ -67,8 +65,9 @@ export function nextLevel(){
   const rec=progress.get(lv.id);
   if(!rec||!rec[lv.doneField||'completed'])return null;
   if(!rec.lastAttempt||Date.now()-new Date(rec.lastAttempt).getTime()>15000)return null;
-  const c=catOf(lv); if(!c)return null;
-  const list=LEVELS.filter(c.match), nx=list[list.indexOf(lv)+1];
+  // 2026-11-29 舊的 v2 分類（data/level-categories.js）不用了：下一關＝同一章（data/chapters.js）的下一關
+  const c=CHAPTERS.find(c=>c.levels.includes(lv.id)); if(!c)return null;
+  const nid=c.levels[c.levels.indexOf(lv.id)+1], nx=nid&&LEVELS.find(l=>l.id===nid);
   if(!nx||!nx.file||locked(nx))return null;
   if(nx.modes&&!nx.modes.includes('solo'))return null;                        // 要先進大廳配對的關不直接跳
   return {id:nx.id,title:nx.title,href:new URL(nx.file,ROOT).href};

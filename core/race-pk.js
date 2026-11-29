@@ -30,6 +30,7 @@ import { progress } from '../data/progress.js';
 import { seats as seatSvc } from '../data/seats.js';
 import { itemStations, createItemBoxes, rollItem, ITEM_INFO } from './items.js';   // 2026-10-12 🎁 道具站
 import { PART_TYPES, loadBuild, partOf, specOf, buildLabel, BASE_DRAIN, enduranceSec, DEFAULT_BUILD } from '../data/parts.js';
+import { dropToGround } from './arming.js';   // 2026-11-29 倒數期間飛機就停在地上
 
 export const TRACKS=[
   {id:'race-playground',name:'操場入門'},{id:'race-forest',name:'森林峽谷'},{id:'race-city',name:'城市高樓'},
@@ -321,7 +322,7 @@ function showBuilder(i){   // 2026-10-11 統一格式：四類零件＝四列分
 }
 function startRace(){
   ui.closeModal(); sfx.play('click');
-  drones.forEach((d,i)=>{ d.spec=specOf(buildOf(i)); d.reset(P[i].sp); d.yaw=T.spawnYaw; d.vel.set(0,0,0);
+  drones.forEach((d,i)=>{ d.spec=specOf(buildOf(i)); d.reset(P[i].sp); d.yaw=T.spawnYaw; d.vel.set(0,0,0); dropToGround(d);
     Object.assign(P[i],{target:0,lap:0,laps:[],lapStart:0,battery:100,pits:0,pitT:0,boostT:0,slowT:0,shield:false,items:0,hits:0,hitCD:0,finished:false,time:null,delay:[],inJam:false,aiPit:false}); P[i].prev.copy(d.pos); });
   items.reset(); items.visible=itemOn;
   wind.randomize(windLv?WIND_LEVELS[windLv].v:0);

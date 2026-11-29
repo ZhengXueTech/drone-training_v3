@@ -31,6 +31,7 @@ import { createXR, isHeadset } from './xr.js';
 import { itemStations, createItemBoxes, rollItem, ITEM_INFO } from './items.js';   // 2026-10-12 🎁 道具站   // 2026-10-11 🥽 VR（FPV 眼鏡／沉浸駕駛艙）
 import './tutorial.js';   // 2026-10-10 📖 飛之前的操作教學
 import { loadBuild, specOf, buildLabel, BASE_DRAIN, enduranceSec, markMissions } from '../data/parts.js';
+import { dropToGround } from './arming.js';   // 2026-11-29 倒數期間飛機就停在地上（不是浮在出生點）
 
 export function runRace(T){
 const LEVEL=getLevel(T.levelId);
@@ -142,7 +143,7 @@ function vrSetFly(d){ const L=['std','angle','acro']; fly=L[(L.indexOf(fly)+d+3)
 function vrSetItems(){ itemOn=!itemOn; try{ localStorage.setItem(IKEY,itemOn?'1':'0'); }catch{} items.visible=itemsActive(); }
 function vrPrepare(){   // 停在起點、還沒開始倒數
   ui.closeModal(); engine.simStarted=true; phase='ready'; vrReady=true;
-  drone.reset(SPAWN); drone.yaw=T.spawnYaw; drone.vel.set(0,0,0); drone.mode=FLY_MODE[fly];
+  drone.reset(SPAWN); drone.yaw=T.spawnYaw; drone.vel.set(0,0,0); drone.mode=FLY_MODE[fly]; dropToGround(drone);
   drone.tilt.pitch=drone.tilt.roll=0; drone.q.setFromEuler(new THREE.Euler(0,T.spawnYaw,0,'YXZ'));
 }
 function vrGo(){ vrReady=false; xr.showGuide(false); startRace(); }
@@ -234,7 +235,7 @@ function showIntro(){   // 2026-10-11 統一開始畫面格式
 function startRace(){
   ui.closeModal(); sfx.play('click');
   engine.simStarted=true; phase='count'; countT=3;
-  drone.reset(SPAWN); drone.yaw=T.spawnYaw; drone.vel.set(0,0,0);
+  drone.reset(SPAWN); drone.yaw=T.spawnYaw; drone.vel.set(0,0,0); dropToGround(drone);
   drone.mode=FLY_MODE[fly]; drone.tilt.pitch=drone.tilt.roll=0; drone.q.setFromEuler(new THREE.Euler(0,T.spawnYaw,0,'YXZ'));   // FPV：姿態從水平朝前開始
   items.reset(); items.visible=itemsActive(); shield=false;
   if(fly!=='std'&&rig.mode!=='fpv')rig.setMode('fpv'); else if(fly==='std'&&rig.mode==='fpv')rig.setMode('follow');

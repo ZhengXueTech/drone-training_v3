@@ -278,7 +278,7 @@ function startGame(diff){
   pDiff=diff;
   timer=GAME_TIME; score=0; runsCompleted=0; cargoDrops=0; perfectRuns=0;
   cargoHeld=false; deliveryStep=0; speedViolTimer=0; perfectRun=true;
-  drone.reset(CARGO_SPAWN.clone().add(new THREE.Vector3(0,1,0)));
+  drone.reset(new THREE.Vector3(0,0.15,CARGO_SPAWN.z+3));   // 2026-11-29 老師：起槳要從地面起飛 → 出生在貨物站前方 3 m 的地上（原本停在貨箱正上方）
   cargoSpawnMesh.visible=true; cargoCarry.visible=false;
   setZoneRadius(DIFF_CFG[diff].delivR); resetZones();
   ui.closeModal(); sfx.play('click');
