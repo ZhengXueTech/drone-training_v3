@@ -46,7 +46,7 @@ class Seat{
   tick(dt,p,gp,cfg,kbCode){
     const input=this.hub.input, air=this.airborne();
     const m=this.m=gp?(cfg?.axBtns?.find(b=>b.fn==='arm')?'switch':isRC(gp,cfg)?'rc':'pad'):(p.device==='touch'?'touch':'kb');
-    this.kbCode=kbCode; this._pad=gp?gp.index:null;
+    this.kbCode=kbCode; this._pad=gp?gp.index:null; this._gpRef=gp; this._cfg=cfg;
     const lowT=(m==='switch'||m==='rc')?p.throttle<-0.8:p.throttle<0.15;
     if(this.hub.modal()){ this._kb=false; this._click=false; this._g=0; this._spin=0; this.gesturing=false;   // 選單開著：按鍵是給選單的，不起槳也不停槳
       return (!this.armed||this._relLock)?{...p,...NEUTRAL}:p; }
@@ -133,7 +133,7 @@ export const armHub={
     css.textContent=`#nd-arm{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:60;pointer-events:none;text-align:center;display:none;
       background:rgba(8,16,30,.9);color:#fff;font:600 17px system-ui,"Microsoft JhengHei",sans-serif;padding:14px 22px 16px;border-radius:16px;border:2px solid #ffb44a;max-width:min(92vw,540px)}
       #nd-arm h3{margin:0 0 6px;font-size:24px;color:#ffd27a}#nd-arm .s{font-size:14px;color:#cdd6e4;font-weight:500;margin-top:6px}
-      #nd-arm svg{display:block;margin:8px auto 2px}#nd-arm .seats{margin-top:8px;font-size:17px;display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
+      #nd-arm svg{display:block;margin:8px auto 2px}#nd-arm-diag{width:min(380px,80vw);margin:6px auto 0}#nd-arm.small #nd-arm-diag{display:none}#nd-arm .seats{margin-top:8px;font-size:17px;display:flex;gap:16px;justify-content:center;flex-wrap:wrap}
       #nd-arm.small{left:auto;right:12px;top:auto;bottom:240px;transform:none;padding:6px 12px;font-size:14px;border-width:1px}
       #nd-arm.small h3{font-size:15px;margin:0;display:inline}#nd-arm.small .d,#nd-arm.small svg,#nd-arm.small .s{display:none}
       #nd-arm-btn{pointer-events:auto;margin-top:8px;font:700 16px system-ui,"Microsoft JhengHei",sans-serif;padding:8px 18px;border-radius:999px;border:0;background:#ffb44a;color:#1a1200;cursor:pointer}
@@ -170,7 +170,8 @@ export const armHub={
     const big=count()<BIG_N||this.many, s=wait[0], m=s.m, gest=act.some(x=>x.gesturing);
     const key=[big,m,gest,s._yFree,s.kbCode,act.map(x=>x.label+(x.armed?1:0)).join('')].join('|');
     this._el.style.display='block';
-    if(this._key===key){ const b=this._el.querySelector('.bar i'); if(b)b.style.width=Math.round(Math.max(...act.map(x=>x._spin))*100)+'%'; return; }
+    if(this._key===key){ const b=this._el.querySelector('.bar i'); if(b)b.style.width=Math.round(Math.max(...act.map(x=>x._spin))*100)+'%';
+      if(this._diag&&s._gpRef){ try{ this._diag.update(s._gpRef,this.input,s._cfg); }catch{} } return; }
     this._key=key; this._el.className=big?'':'small';
     const Y=this._yName(s), kb=KB_NAME[s.kbCode]||'E';
     const D={
@@ -184,9 +185,25 @@ export const armHub={
       +`<div class="s">每一席都起槳後才開始。手把：Y 或兩支搖桿往下內扳住；鍵盤：第一組 E、第二組 O；遙控器：起槳撥桿或兩支搖桿往下內扳住。</div>`;
     this._el.innerHTML=`<h3>🔒 先起槳${this.many?'，比賽才開始':''}</h3>`
       +(this.many?'':`<div class="d">${gest?'<span class="nd-fan">✣</span> 馬達啟動中…繼續扳住':D[0]}</div>`)
-      +(gest?'<div class="bar"><i></i></div>':'')+(big&&!this.many&&D[2]&&!gest?this._svg(D[2]):'')
+      +(gest?'<div class="bar"><i></i></div>':'')+(big&&!this.many&&s._gpRef?'<div id="nd-arm-diag"></div>':(big&&!this.many&&D[2]&&!gest?this._svg(D[2]):''))
       +(this.many?seats:`<div class="s">${D[1]}<br>起槳後才開始計時。降落後記得停槳；空中停槳飛機會直接掉下去。</div>`)
       +(!this.many&&(m==='touch'||m==='kb'||!big)?`<button id="nd-arm-btn" type="button">🔓 起槳</button>`:'');
+    this._diag=null;
+    const host=this._el.querySelector('#nd-arm-diag');
+    if(host&&s._gpRef){ const gp=s._gpRef, cfg=s._cfg, mm=m;
+      import('./controller-diagram.js').then(({buildDiagram,shapeFor})=>{ if(!host.isConnected)return;
+        this._diag=buildDiagram(host,{shape:shapeFor(gp,cfg),gp,cfg});
+        host.querySelectorAll('p').forEach(p=>p.remove());
+        const svg=host.querySelector('svg'); if(!svg)return; svg.style.maxWidth='380px';
+        const NS='http://www.w3.org/2000/svg', ring=(cx,cy,r,col)=>{ const c=document.createElementNS(NS,'circle'); c.setAttribute('cx',cx); c.setAttribute('cy',cy); c.setAttribute('r',r);
+          c.setAttribute('fill','none'); c.setAttribute('stroke',col); c.setAttribute('stroke-width','3'); c.setAttribute('stroke-dasharray','5 4'); svg.appendChild(c); return c; };
+        // 手勢目標：兩支搖桿往「下、內」的位置（虛線圈），學生把搖桿頭推進圈裡
+        for(const [id,sx] of [['L',1],['R',-1]]){ const d=svg.querySelector('#dot'+id); if(!d)continue; const r=+d.dataset.r;
+          ring(+d.dataset.cx+sx*r*0.72,+d.dataset.cy+r*0.72,13,'#FFC85C'); }
+        // 撥桿／Y 鍵：圈出來
+        const ab=cfg?.axBtns?.find(b=>b.fn==='arm'); if(ab){ const sw=svg.querySelector('[data-sw="'+ab.ax+'"]'); if(sw){ sw.setAttribute('stroke','#FFC85C'); sw.setAttribute('stroke-width','3'); } }
+        else if(mm==='pad'&&s._yFree){ const y=svg.querySelector('[data-b="3"]'); if(y)ring(+y.getAttribute('cx'),+y.getAttribute('cy'),21,'#FFC85C'); }
+      }).catch(()=>{}); }
   },
   _yName(s){ const gp=s._pad==null?null:this.input.gamepads().find(g=>g.index===s._pad); return gp&&/dualsense|dualshock|wireless controller|054c|playstation/i.test(gp.id)&&!/xbox/i.test(gp.id)?'△':'Y'; },
   _svg(kind){

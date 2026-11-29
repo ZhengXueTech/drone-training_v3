@@ -696,6 +696,7 @@ setTimeout(renderList,800);                 // 等資料夾設定檔讀完再刷
    不順手可以按「重新設定」進 9 步精靈。認不得的 → 自動打開精靈。老師功能、已存設定收進「進階」。 */
 import { InputManager, gpCfgRead } from '../core/input.js';
 import { profileFor, profileSource } from '../core/controller-profiles.js';
+import { buildDiagram as qDiagram, shapeFor as qShape } from '../core/controller-diagram.js';   // 2026-11-29 快速區改用新的手把／遙控器示意圖（跟按鍵圖同一張）
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // 進階區：按鍵對照圖、已存設定、老師功能收起來
@@ -719,25 +720,30 @@ function paint(gp){
   input=input||new InputManager();
   $('q-body').innerHTML=`<p class="hero">✅ 認得你的 <span class="ok">${esc(niceName(gp))}</span>，可以直接飛了！</p>
     <p class="sub">動一動兩支搖桿、按一按按鈕，確認綠點跟著你的手走、按鈕燈會亮（以美國手顯示：左手＝油門／轉向，右手＝前後／左右）。</p>
-    <div class="qs"><div class="pad" id="q-L"><i></i><b>左手<br>上下＝油門・左右＝轉向</b></div><div class="pad" id="q-R"><i></i><b>右手<br>上下＝前後・左右＝左右</b></div></div>
+    <div id="q-diag" style="max-width:620px;margin:12px auto 0"></div>
     <div class="lamps">${LAMPS.map(([k,n])=>`<span class="lamp" id="ql-${k}">${n}</span>`).join('')}</div>
     <div class="row" style="justify-content:center;margin-top:20px">
       <a class="btn primary" href="../index.html">▶ 開始飛行</a>
       <button id="q-redo">方向不對、按鍵不順手？重新設定</button></div>
     <p class="sub" style="text-align:center">重新設定只存在這台電腦，隨時可以刪掉、回到原本的配置。</p>`;
   $('q-redo').onclick=showWiz;
+  { const cfg=gpCfgRead(gp); qd=qDiagram($('q-diag'),{shape:qShape(gp,cfg),gp,cfg}); }
 }
+let qd=null;
+/* 起槳燈：撥桿／指派的按鈕照設定；標準手把沒指派時＝Y（3 號，沒被其他功能占用才算） */
+function armLit(gp,cfg){ if(cfg?.axBtns?.find(b=>b.fn==='arm'))return !!input.gpBtn(gp,'arm',cfg);
+  if(cfg?.buttons?.arm>=0)return !!gp.buttons[cfg.buttons.arm]?.pressed;
+  if(gp.mapping==='standard'&&!Object.values(cfg?.buttons||{}).includes(3))return !!gp.buttons[3]?.pressed; return false; }
 paint(null);
 function loop(){ requestAnimationFrame(loop);
   const now=performance.now(), dt=Math.min(0.1,(now-last)/1000); last=now;
   const gps=pads(); const active=(cur&&gps.find(g=>g.id===cur))||gps.find(g=>g.buttons.some(b=>b.pressed)||g.axes.some(v=>Math.abs(v)>0.5));
   if(!active){ if(cur)paint(null); return; }
   if(active.id!==cur)paint(active);
-  if(!input||!document.getElementById('q-L'))return;
-  input.update(dt); const cfg=gpCfgRead(active), ax=n=>input.gpAxis(active,n,cfg);
-  const put=(id,x,y)=>{ const i=$(id).firstElementChild; i.style.left=(50+x*40)+'%'; i.style.top=(50-y*40)+'%'; };
-  put('q-L',ax('yaw'),ax('throttle')); put('q-R',ax('roll'),ax('pitch'));
-  for(const [k] of LAMPS){ const el=$('ql-'+k); if(el)el.classList.toggle('lit',!!input.gpBtn(active,k,cfg)); }
+  if(!input||!document.getElementById('q-diag'))return;
+  input.update(dt); const cfg=gpCfgRead(active);
+  if(qd)qd.update(active,input,cfg);
+  for(const [k] of LAMPS){ const el=$('ql-'+k); if(el)el.classList.toggle('lit',k==='arm'?armLit(active,cfg):!!input.gpBtn(active,k,cfg)); }
 }
 loop();
 </script>

@@ -14,7 +14,7 @@
 import { DEF_BTN, handSwapFor } from './input.js';
 
 export const SHAPES=[['pad-asym','手把（左桿在上）'],['pad-sym','手把（雙桿在下）'],['rc','遙控器']];
-export const FN_LABEL={confirm:'確認',back:'返回／暫停',gear:'檔位',mode:'模式',camCycle:'視角',pilotCycle:'站位',
+export const FN_LABEL={arm:'🔓起槳',confirm:'確認',back:'返回／暫停',gear:'檔位',mode:'模式',camCycle:'視角',pilotCycle:'站位',
   action:'動作',selfLevel:'自穩',crouch:'蹲下'};
 const AX_LABEL={throttle:'油門',yaw:'轉向',pitch:'前後',roll:'左右'};
 
@@ -29,17 +29,29 @@ export function shapeFor(gp,cfg){
 /* 各功能在這支搖桿上是哪顆鈕／哪個撥桿 → {btn:{編號:[功能…]}, ax:{軸:[功能…]}} */
 export function fnMap(cfg){
   const btn={}, ax={};
-  for(const fn in DEF_BTN){
+  for(const fn of [...Object.keys(DEF_BTN),'arm']){   // arm：2026-11-29 起槳撥桿／按鈕（core/arming.js）
     const ab=cfg?.axBtns?.find(b=>b.fn===fn);
+    if(fn==='arm'&&!ab&&!(cfg?.buttons?.arm>=0))continue;
     if(ab){ (ax[ab.ax]=ax[ab.ax]||[]).push(fn); continue; }
     const bi=cfg?.profileName?cfg.buttons?.[fn]:(cfg?.buttons?.[fn]??DEF_BTN[fn]);
     if(bi>=0)(btn[bi]=btn[bi]||[]).push(fn);
   }
+  // 標準手把的 Y／△（3 號）沒被其他功能占用＝起槳鍵（core/arming.js）
+  if(!btn[3]&&!Object.values(ax).flat().includes('arm')&&!(cfg?.buttons?.arm>=0)&&!cfg?.profileName)btn[3]=['arm'];
   return {btn,ax};
 }
 const lab=fns=>fns.map(f=>FN_LABEL[f]).join('／');
 
-const BODY='M92,62 Q260,34 428,62 Q478,72 490,200 Q496,272 452,276 Q420,276 382,218 L138,218 Q100,276 68,276 Q24,272 30,200 Q42,72 92,62 Z';
+/* 2026-11-29 換成老師確認的新風格（跟 S8／Xbox／PS 示意圖同一套：深色機身漸層、搖桿座＋立體搖桿頭、彩色按鍵）。位置座標不變。 */
+const BODY='M96,58 Q120,44 160,44 L230,47 Q260,52 290,47 L360,44 Q400,44 424,58 L462,128 Q492,178 494,226 Q496,272 460,284 Q430,292 410,264 L374,222 Q260,208 146,222 L110,264 Q90,292 60,284 Q24,272 26,226 Q28,178 58,128 Z';
+const DEFS=`<defs><linearGradient id="cdBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3446"/><stop offset="1" stop-color="#161c27"/></linearGradient>
+<radialGradient id="cdWell" cx="0.5" cy="0.45" r="0.6"><stop offset="0" stop-color="#3a4558"/><stop offset="1" stop-color="#202836"/></radialGradient>
+<radialGradient id="cdKnob" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#ffffff"/><stop offset="0.6" stop-color="#cfd6e2"/><stop offset="1" stop-color="#8b95a8"/></radialGradient>
+<linearGradient id="cdGrip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c222d"/><stop offset="1" stop-color="#0f131a"/></linearGradient></defs>`;
+const GRIPS='<path d="M58,130 Q30,180 28,226 Q26,270 60,282 Q88,290 108,262 L120,246 Q110,200 92,166 Q78,142 58,130 Z" fill="url(#cdGrip)"/><path d="M462,130 Q490,180 492,226 Q494,270 460,282 Q432,290 412,262 L400,246 Q410,200 428,166 Q442,142 462,130 Z" fill="url(#cdGrip)"/>';
+/* 按鍵顏色：Xbox 系 A 綠 B 紅 X 藍 Y 黃；PS 系 ✕○□△ 深底彩色符號 */
+const FACE_X={0:['A','#34D3A6','#0B1B33'],1:['B','#ff7a7a','#0B1B33'],2:['X','#6aa8ff','#0B1B33'],3:['Y','#FFC85C','#0B1B33']};
+const FACE_P={0:['✕','#2b3344','#6aa8ff'],1:['○','#2b3344','#ff7a7a'],2:['□','#2b3344','#e59cff'],3:['△','#2b3344','#7fe3c4']};
 /* 標準手把各按鈕編號的位置（[x,y]）；兩種排列只差左桿和十字鍵互換 */
 function padPos(shape){
   const sym=shape==='pad-sym';
@@ -49,10 +61,14 @@ function padPos(shape){
 
 export function buildDiagram(host,{shape,gp,cfg,edit}){
   const map=fnMap(cfg), std=gp&&gp.mapping==='standard';
-  const S=[]; const T=(x,y,t,a='middle',c='#facc15',s=11)=>`<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-size="${s}">${t}</text>`;
-  const BTN=(i,x,y,r=13)=>`<circle data-b="${i}" cx="${x}" cy="${y}" r="${r}" fill="#0e2238" stroke="#3b6a8a" stroke-width="1.5"/>`;
-  const STICK=(id,x,y,R)=>`<circle cx="${x}" cy="${y}" r="${R}" fill="#06101c" stroke="#3b6a8a" stroke-width="2" data-stick="${id}"/>
-    <circle id="dot${id}" data-cx="${x}" data-cy="${y}" data-r="${R-12}" cx="${x}" cy="${y}" r="11" fill="#4ade80"/>`;
+  const S=[]; const T=(x,y,t,a='middle',c='#FFC85C',s=11)=>`<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-size="${s}">${t}</text>`;
+  const BTN=(i,x,y,r=13)=>`<circle data-b="${i}" data-off="#2b3344" cx="${x}" cy="${y}" r="${r}" fill="#2b3344" stroke="#56627a" stroke-width="1.5"/>`;
+  const isPS=gp&&/dualsense|dualshock|wireless controller|054c|playstation/i.test(gp.id)&&!/xbox/i.test(gp.id);
+  const FACE=(i,x,y,r=14)=>{ const f=(isPS||shape==='pad-sym'?FACE_P:FACE_X)[i];
+    return `<circle data-b="${i}" data-off="${f[1]}" cx="${x}" cy="${y}" r="${r}" fill="${f[1]}" stroke="#0d1118" stroke-width="1.5"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="14" font-weight="800" fill="${f[2]}" pointer-events="none">${f[0]}</text>`; };
+  const STICK=(id,x,y,R)=>`<circle cx="${x}" cy="${y}" r="${R+5}" fill="#11161f"/><circle cx="${x}" cy="${y}" r="${R}" fill="url(#cdWell)" stroke="#4a566b" stroke-width="2" data-stick="${id}"/>
+    <line x1="${x-R+6}" y1="${y}" x2="${x+R-6}" y2="${y}" stroke="#56627a" opacity=".5"/><line x1="${x}" y1="${y-R+6}" x2="${x}" y2="${y+R-6}" stroke="#56627a" opacity=".5"/>
+    <circle id="dot${id}" data-cx="${x}" data-cy="${y}" data-r="${R-12}" cx="${x}" cy="${y}" r="${Math.max(10,R*0.36)}" fill="url(#cdKnob)" stroke="#0d1118" stroke-width="1.5"/>`;
   let capL='上下＝油門　左右＝轉向', capR='上下＝前後　左右＝左右', fnBased=true;
   /* 遙控器外型：每一支桿、每個撥桿、每顆按鈕各包成一組（data-mv），照設定檔 layout（{鍵:[dx,dy]}）平移。
      程式看不到實體長相，所以讓老師在精靈最後一步用拖的把圖排成跟手上那支一樣（2026-10-07）。標準手把編號＝位置，不用排。 */
@@ -62,37 +78,40 @@ export function buildDiagram(host,{shape,gp,cfg,edit}){
   const G=(key,bx,by,inner)=>{ const o=LAY[key]||[0,0], h=HID.has(key); if(h&&!edit)return '';
     return `<g data-mv="${key}" data-bx="${bx}" data-by="${by}"${h?' data-hidden="1" opacity="0.28"':''} transform="translate(${+o[0]||0},${+o[1]||0})">${inner}</g>`; };
   if(shape==='rc'){
-    S.push(`<rect x="40" y="70" width="440" height="170" rx="46" fill="#0b1626" stroke="#2a5c7f" stroke-width="2"/>`);
-    S.push(G('L',150,150,STICK('L',150,150,44)+T(150,222,'油門／轉向','middle','#7aa3b8',10)),G('R',370,150,STICK('R',370,150,44)+T(370,222,'前後／左右','middle','#7aa3b8',10)));
+    S.push(DEFS,`<path d="${BODY}" fill="url(#cdBody)" stroke="#3b475c" stroke-width="2"/>`,GRIPS);
+    S.push(G('L',150,150,STICK('L',150,150,44)+T(150,222,'油門／轉向','middle','#B4C3D8',10)),G('R',370,150,STICK('R',370,150,44)+T(370,222,'前後／左右','middle','#B4C3D8',10)));
     // 撥桿開關：四支主軸以外的軸，一軸一格
     const used=new Set(cfg?.axes?Object.values(cfg.axes).map(a=>a.i):[0,1,2,3]);
     const extra=(gp?[...gp.axes.keys()]:[]).filter(i=>!used.has(i)).slice(0,8);
-    extra.forEach((ai,k)=>{ const x=260+(k-(extra.length-1)/2)*52;
-      S.push(G('a'+ai,x,40,`<rect x="${x-9}" y="20" width="18" height="40" rx="9" fill="#06101c" stroke="#3b6a8a" stroke-width="1.5" data-sw="${ai}"/>
-        <circle id="sw${ai}" data-y="40" cx="${x}" cy="40" r="7" fill="#7aa3b8"/>`+
-        T(x,13,(cfg?.labels?.['a'+ai]?cfg.labels['a'+ai]+'：':'')+(map.ax[ai]?lab(map.ax[ai]):(cfg?.labels?.['a'+ai]?'':'撥桿'+ai)),'middle',map.ax[ai]?'#facc15':'#5b7f95',10))); });
+    // STARTRC S8：照實體位置畫（正面看：左外 CH7、左內 CH8、右內 CH5、右外 CH6；軸 4～7＝CH5～CH8），其他遙控器照軸號排一排
+    const S8X=gp&&/startrc/i.test(gp.id)?{6:120,7:180,4:340,5:400}:null;
+    extra.forEach((ai,k)=>{ const x=(S8X&&S8X[ai])||260+(k-(extra.length-1)/2)*52;
+      S.push(G('a'+ai,x,40,`<rect x="${x-9}" y="20" width="18" height="40" rx="9" fill="#11161f" stroke="#56627a" stroke-width="1.5" data-sw="${ai}"/>
+        <circle id="sw${ai}" data-y="40" cx="${x}" cy="40" r="7" fill="#dfe4ec"/>`+
+        T(x,13,(cfg?.labels?.['a'+ai]?cfg.labels['a'+ai]+'：':'')+(map.ax[ai]?lab(map.ax[ai]):(cfg?.labels?.['a'+ai]?'':'撥桿'+ai)),'middle',map.ax[ai]?'#facc15':'#8a97ad',10))); });
     // 按鈕：一顆一個圓，照編號排
     const nb=Math.min(gp?gp.buttons.length:0,16);
     for(let i=0;i<nb;i++){ const x=260+(i-(nb-1)/2)*27;
-      S.push(G('b'+i,x,262,BTN(i,x,262,9)+T(x,266,i,'middle','#7aa3b8',9)+
+      S.push(G('b'+i,x,262,BTN(i,x,262,9)+T(x,266,i,'middle','#B4C3D8',9)+
         (map.btn[i]?T(x,288+(i%2)*11,(cfg?.labels?.['b'+i]?cfg.labels['b'+i]+'：':'')+lab(map.btn[i]),'middle','#facc15',10):''))); }
   }else{
     const P=padPos(shape);
-    S.push(`<path d="${BODY}" fill="#0b1626" stroke="#2a5c7f" stroke-width="2"/>`);
+    S.push(DEFS);
     // 肩鍵（上緣）：4/5＝上排，6/7＝下排扳機
     [[6,120,6],[4,112,30],[7,322,6],[5,330,30]].forEach(([i,x,y])=>S.push(
-      `<rect data-b="${i}" x="${x}" y="${y}" width="78" height="18" rx="8" fill="#0e2238" stroke="#3b6a8a" stroke-width="1.5"/>`,
+      `<rect data-b="${i}" data-off="#3a4558" x="${x}" y="${y}" width="78" height="18" rx="8" fill="#3a4558" stroke="#56627a" stroke-width="1.5"/>`,
       T(x+39,y+13,map.btn[i]?lab(map.btn[i]):'','middle','#facc15',10)));
+    S.push(`<path d="${BODY}" fill="url(#cdBody)" stroke="#3b475c" stroke-width="2"/>`,GRIPS);
     S.push(STICK('L',P.stickL[0],P.stickL[1],30),STICK('R',P.stickR[0],P.stickR[1],30));
     // 十字鍵 12 上 13 下 14 左 15 右
     const [dx,dy]=P.dpad;
     [[12,0,-17],[13,0,17],[14,-17,0],[15,17,0]].forEach(([i,ox,oy])=>S.push(
-      `<rect data-b="${i}" x="${dx+ox-8}" y="${dy+oy-8}" width="16" height="16" rx="3" fill="#0e2238" stroke="#3b6a8a" stroke-width="1.5"/>`));
+      `<rect data-b="${i}" data-off="#3a4558" x="${dx+ox-8}" y="${dy+oy-8}" width="16" height="16" rx="3" fill="#3a4558" stroke="#56627a" stroke-width="1.5"/>`));
     const dl=[12,13,14,15].filter(i=>map.btn[i]).map(i=>'↑↓←→'[i-12]+lab(map.btn[i])).join('　');
     if(dl)S.push(T(dx,dy+40,dl,'middle','#facc15',10));
     // 右手菱形：0 下、1 右、2 左、3 上
     const [fx,fy]=P.face;
-    S.push(BTN(0,fx,fy+28),BTN(1,fx+28,fy),BTN(2,fx-28,fy),BTN(3,fx,fy-28));
+    S.push(FACE(0,fx,fy+28),FACE(1,fx+28,fy),FACE(2,fx-28,fy),FACE(3,fx,fy-28));
     if(map.btn[3])S.push(T(fx,fy-46,lab(map.btn[3])));
     if(map.btn[0])S.push(T(fx,fy+56,lab(map.btn[0])));
     if(map.btn[1])S.push(T(fx+46,fy+4,lab(map.btn[1]),'start'));
@@ -125,9 +144,9 @@ export function buildDiagram(host,{shape,gp,cfg,edit}){
     update(gp,input,cfg){
       if(!gp)return;
       host.querySelectorAll('[data-b]').forEach(el=>{ const on=!!gp.buttons[+el.dataset.b]?.pressed;
-        el.setAttribute('fill',on?'#4ade80':'#0e2238'); });
+        el.setAttribute('fill',on?'#F2F6FB':(el.dataset.off||'#2b3344')); el.setAttribute('stroke',on?'#34D3A6':(el.tagName==='rect'?'#56627a':'#0d1118')); });
       host.querySelectorAll('[data-sw]').forEach(el=>{ const i=+el.dataset.sw, k=q('#sw'+i), v=gp.axes[i]??0;
-        if(k){ k.setAttribute('cy',40-Math.max(-1,Math.min(1,v))*11); k.setAttribute('fill',Math.abs(v)>0.3?'#4ade80':'#7aa3b8'); } });
+        if(k){ k.setAttribute('cy',40-Math.max(-1,Math.min(1,v))*11); k.setAttribute('fill',Math.abs(v)>0.3?'#34D3A6':'#dfe4ec'); } });
       const ax=n=>input.gpAxis(gp,n,cfg);
       if(fnBased){ dot('L',ax('yaw'),ax('throttle')); dot('R',ax('roll'),ax('pitch')); }
       else{ // 實體位置：找出軸 0～3 各是哪個功能，用正規化後的值（方向已校正：上／右為正）

@@ -302,8 +302,8 @@ body.nd-arena-hud #ar-hud{display:block;}
 #ar-panel h4{margin:0 0 2px;font:900 11px 'Arial Black',sans-serif;color:#22d3ee;letter-spacing:1px;}
 #ar-panel b{color:#fff;}
 #ar-sticks{position:absolute;left:8px;bottom:88px;display:flex;gap:8px;align-items:flex-end;background:rgba(5,8,15,.78);border:1px solid rgba(34,211,238,.45);border-radius:8px;padding:6px 8px;}
-#ar-sticks .pad{width:56px;height:56px;border:1px solid #2f5d7a;border-radius:8px;position:relative;background:radial-gradient(circle,#0e2238,#05080f);}
-#ar-sticks .pad i{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:#22d3ee;box-shadow:0 0 8px #22d3ee;left:50%;top:50%;}
+#ar-sticks .pad{width:56px;height:56px;border:3px solid #11161f;outline:2px solid #4a566b;outline-offset:-5px;border-radius:50%;position:relative;background:radial-gradient(circle at 50% 45%,#3a4558,#202836);}   /* 2026-11-29 跟新的手把示意圖同一套：搖桿座＋立體搖桿頭 */
+#ar-sticks .pad i{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#cfd6e2 60%,#8b95a8);border:1px solid #0d1118;left:50%;top:50%;}
 #ar-sticks .ch{font:11px 'Share Tech Mono',monospace;color:#9fc3d8;line-height:1.5;min-width:64px;}
 #ar-sticks .ch b{color:#fff;display:inline-block;width:38px;text-align:right;}
 @media (max-width:760px){ #ar-panel{display:none;} #ar-sticks{display:none;} #ar-score .n{font-size:18px;} }
