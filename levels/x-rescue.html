@@ -381,7 +381,7 @@ let _gpThermalPrev=false;
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false; playing=false;
   startPanel(ui,{levelId:'x-rescue',title:'⛰️ 情境體驗 · 山區搜救',ch,style:{get:()=>styleIdx,set:i=>{ styleIdx=i; rebuildMesh(); }},
-    summary:'在山區找到所有倖存者：飛到 <b>1.5 m</b> 內就算找到，按 B 開熱成像。',
+    summary:'在山區找到所有倖存者：飛到 <b>1.5 m</b> 內就算找到，按「動作」鍵（鍵盤 B）開熱成像。',
     tags:['🔍 1.5 m 內尋獲','🌡 熱成像 15 秒','⛰ 小心地形'],
     rules:`<p>山難發生！操控無人機在崎嶇山區搜尋倖存者，飛到 <strong>1.5m</strong> 內即可尋獲。</p>
       <p>按 <b>B</b>／畫面右下角按鈕開啟<b>熱成像</b>，偵測距離大幅提升，限時 15 秒，冷卻 20 秒。<br>

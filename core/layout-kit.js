@@ -76,18 +76,25 @@ export function partInputs(p){ const b=p.bind, A=[],B=[]; if(!b)return {A,B};
 
 export function fnText(p){ if(!p.fn&&!p.flyFn)return ''; const a=FN_TEXT[p.fn]||'—'; return p.flyFn&&p.flyFn!==p.fn?(p.fn?FN_TEXT[p.fn].replace('／暫停',''):'—')+'／'+(FN_TEXT[p.flyFn]||'').replace('返回／暫停','暫停'):a; }
 
-/* ── 畫圖（SVG 字串）── */
-export function lookSvg(look,{sel,binding,tags=true,lockCam=false}={}){
+/* ── 畫圖（SVG 字串）──
+   style：'real'＝平常顯示（深灰寫實，跟首頁深色調、內建按鍵圖同一套，2026-11-30 老師同意統一）；
+          'edit'＝排版中（老師草圖的配色：藍機身、綠桿、橘頭、紫撥桿，零件好分辨） */
+const RC={body:'url(#lkBody)',bodyStroke:'#3b475c',grip:'url(#lkGrip)',gripStroke:'#3b475c',well:'url(#lkWell)',wellStroke:'#4a566b',cross:'#56627a',
+  knob:'url(#lkKnob)',knobStroke:'#0d1118',btn:'#2b3344',btnStroke:'#56627a',btnInk:'#F2F6FB',track:'#11161f',trackStroke:'#56627a',sw:'#dfe4ec',swStroke:'#0d1118'};
+const EC={body:'#185e80',bodyStroke:'#0b2b3d',grip:'#134a66',gripStroke:'#0b2b3d',well:'url(#lkStick)',wellStroke:'#5aa548',cross:'#5aa548',
+  knob:'#e8732f',knobStroke:'#7a2d10',btn:'#185e80',btnStroke:'#0b2b3d',btnInk:'#fff',track:'#185e80',trackStroke:'#0b2b3d',sw:'#a12f9a',swStroke:'#fff'};
+export function lookSvg(look,{sel,binding,tags=true,lockCam=false,style='real'}={}){
+  const C=style==='edit'?EC:RC;
   const sh=SHAPES[look.shape]||SHAPES.pad, k=1.45*(look.scale||1);
   const parts=look.parts.map(p=>{
     const [hw,hh]=SIZE[p.type], sl=sel&&sel.has&&sel.has(p.id), bd=binding===p.id;
-    let s=`<g data-id="${p.id}" transform="translate(${p.x},${p.y})" style="cursor:move">`;
-    if(p.type==='stick') s+=`<circle r="62" fill="url(#lkStick)" stroke="#5aa548" stroke-width="3"/><line x1="-46" x2="46" stroke="#5aa548" opacity=".45"/><line y1="-46" y2="46" stroke="#5aa548" opacity=".45"/>
-      <circle data-knob="${p.id}" r="17" fill="#e8732f" stroke="#7a2d10" stroke-width="3"/>`;
-    else if(p.type==='btn'){ const L=p.label||{}, f=L.bg||'#185e80', ink=L.ink||'#fff', t=L.text||'', fs=t.length>2?11:t.length>1?14:17;
-      s+=`<circle data-btn="${p.id}" data-f="${f}" r="20" fill="${f}" stroke="#0b2b3d" stroke-width="3"/><text y="${fs/2.8}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${ink}" pointer-events="none">${esc(t)}</text>`; }
-    else s+=`<rect x="-13" y="-42" width="26" height="84" rx="13" fill="#185e80" stroke="#0b2b3d" stroke-width="3"/><circle data-sw="${p.id}" r="12" fill="#a12f9a" stroke="#fff" stroke-width="3"/>`;
-    const ty=p.type==='stick'?84:p.type==='sw'?62:38;
+    let s=`<g data-id="${p.id}" transform="translate(${p.x},${p.y})"${style==='edit'?' style="cursor:move"':''}>`;
+    if(p.type==='stick') s+=`${style==='real'?'<circle r="70" fill="#11161f"/>':''}<circle r="62" fill="${C.well}" stroke="${C.wellStroke}" stroke-width="3"/><line x1="-46" x2="46" stroke="${C.cross}" opacity=".45"/><line y1="-46" y2="46" stroke="${C.cross}" opacity=".45"/>
+      <circle data-knob="${p.id}" r="${style==='real'?20:17}" fill="${C.knob}" stroke="${C.knobStroke}" stroke-width="3"/>`;
+    else if(p.type==='btn'){ const L=p.label||{}, f=L.bg||C.btn, ink=L.ink||C.btnInk, t=L.text||'', fs=t.length>2?11:t.length>1?14:17;
+      s+=`<circle data-btn="${p.id}" data-f="${f}" r="20" fill="${f}" stroke="${C.btnStroke}" stroke-width="3"/><text y="${fs/2.8}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="${ink}" pointer-events="none">${esc(t)}</text>`; }
+    else s+=`<rect x="-13" y="-42" width="26" height="84" rx="13" fill="${C.track}" stroke="${C.trackStroke}" stroke-width="3"/><circle data-sw="${p.id}" data-f="${C.sw}" r="12" fill="${C.sw}" stroke="${C.swStroke}" stroke-width="3"/>`;
+    const ty=p.type==='stick'?(style==='real'?92:84):p.type==='sw'?62:38;
     const ft=fnText(p).replace('視角',lockCam&&(p.fn==='camCycle'||p.flyFn==='camCycle')?'視角🔒':'視角');
     if(p.type==='stick'){ const cap=p.side==='R'?'前後／左右':'油門／轉向'; s+=`<text y="${ty}" text-anchor="middle" font-size="15" fill="#B4C3D8" pointer-events="none">${esc(p.name?p.name+'：':'')}${cap}</text>`; }
     else{
@@ -97,9 +104,13 @@ export function lookSvg(look,{sel,binding,tags=true,lockCam=false}={}){
     }
     if(sl||bd)s+=`<rect x="${-hw-6}" y="${-hh-6}" width="${hw*2+12}" height="${hh*2+12}" rx="8" fill="none" stroke="${bd?'#ff9f43':'#34D3A6'}" stroke-width="2.5" stroke-dasharray="7 5" pointer-events="none"/>`;
     return s+'</g>'; }).join('');
-  return `<defs><radialGradient id="lkStick" cx=".45" cy=".35"><stop offset="0" stop-color="#b3dca8"/><stop offset="1" stop-color="#86c27a"/></radialGradient></defs>
-    <g transform="translate(${CX},${CY}) scale(${k}) translate(-260,-165)"><path d="${sh.body}" fill="#185e80" stroke="#0b2b3d" stroke-width="2.5"/>
-    <g fill="#134a66" stroke="#0b2b3d" stroke-width="1.5">${sh.grip}</g></g><g data-parts>${parts}</g>`;
+  return `<defs><radialGradient id="lkStick" cx=".45" cy=".35"><stop offset="0" stop-color="#b3dca8"/><stop offset="1" stop-color="#86c27a"/></radialGradient>
+    <linearGradient id="lkBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a3446"/><stop offset="1" stop-color="#161c27"/></linearGradient>
+    <radialGradient id="lkWell" cx="0.5" cy="0.45" r="0.6"><stop offset="0" stop-color="#3a4558"/><stop offset="1" stop-color="#202836"/></radialGradient>
+    <radialGradient id="lkKnob" cx="0.4" cy="0.35" r="0.7"><stop offset="0" stop-color="#ffffff"/><stop offset="0.6" stop-color="#cfd6e2"/><stop offset="1" stop-color="#8b95a8"/></radialGradient>
+    <linearGradient id="lkGrip" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c222d"/><stop offset="1" stop-color="#0f131a"/></linearGradient></defs>
+    <g transform="translate(${CX},${CY}) scale(${k}) translate(-260,-165)"><path d="${sh.body}" fill="${C.body}" stroke="${C.bodyStroke}" stroke-width="2.5"/>
+    <g fill="${C.grip}" stroke="${C.gripStroke}" stroke-width="1.5">${sh.grip}</g></g><g data-parts>${parts}</g>`;
 }
 export function bindTag(p){ const b=p.bind; if(!b)return '';
   if(p.type==='stick')return b.y&&b.x?`軸${b.y.i}・軸${b.x.i}`:'';
@@ -123,7 +134,7 @@ export function liveLook(root,look,gp){
     else if(p.type==='btn'){ const d=root.querySelector(`[data-btn="${p.id}"]`); if(!d)continue; d.setAttribute('fill',partActive(p,gp)?'#34D3A6':d.dataset.f); }
     else{ const w=root.querySelector(`[data-sw="${p.id}"]`), v=swValue(p,gp); if(!w||v==null)continue;
       const up=-(b.on||1);   // 「開」＝撥上那一邊（綁定時從下往上撥）
-      w.setAttribute('cy',(v*up*28).toFixed(1)); w.setAttribute('fill',partActive(p,gp)?'#34D3A6':'#a12f9a'); }
+      w.setAttribute('cy',(v*up*28).toFixed(1)); w.setAttribute('fill',partActive(p,gp)?'#34D3A6':(w.dataset.f||'#a12f9a')); }
   }
 }
 

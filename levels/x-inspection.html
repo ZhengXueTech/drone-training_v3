@@ -411,8 +411,8 @@ let _gpConfirmPrev=false;
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false; playing=false;
   startPanel(ui,{levelId:'x-inspection',title:'🏢 情境體驗 · 建築外牆巡檢',ch,style:{get:()=>styleIdx,set:i=>{ styleIdx=i; rebuildMesh(); }},
-    summary:'繞著建築飛，掃描每一格牆面；看到<b>橘色異常面板</b>飛近按 B 記錄。',
-    tags:['📏 保持掃描距離','🟧 異常按 B','🏢 每層都要掃'],
+    summary:'繞著建築飛，掃描每一格牆面；看到<b>橘色異常面板</b>飛近按「動作」鍵（鍵盤 B）記錄。',
+    tags:['📏 保持掃描距離','🟧 異常按「動作」','🏢 每層都要掃'],
     rules:`<p>操控無人機圍繞建築飛行，對牆面巡檢區進行掃描。</p>
       <p><strong>橘色異常面板</strong>需飛近後按 <b>B</b>／畫面右下角按鈕確認記錄，<br>
       維持適當掃描距離，涵蓋所有樓層高度。</p>`,

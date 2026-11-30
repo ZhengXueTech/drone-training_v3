@@ -441,7 +441,7 @@ function showIntro(){   // 2026-10-11 統一開始畫面格式：情境＋難度
   const tierHint=t=>()=>{ const c=getCfg(introScen,t); return `${fmtTime(c.time)}・${windLabel(c.wind)}`; };
   startPanel(ui,{levelId:'x-bridge',title:'🌉 情境體驗 · 橋梁/電塔巡檢',ch,style:{get:()=>styleIdx,set:i=>{ styleIdx=i; rebuildMesh(); }},
     summary:'飛到巡檢節點旁邊<b>懸停</b>，進度條累滿就完成一段；別撞到結構物！',
-    tags:['🛰 懸停掃描','⚡ B＝掃描加速','🚧 避開橋墩鋼纜'],
+    tags:['🛰 懸停掃描','⚡ 動作鍵＝掃描加速','🚧 避開橋墩鋼纜'],
     rules:`<p>飛到各巡檢節點附近並<strong>懸停</strong>，進度條累滿即完成該區段。</p>
       <p>按 <b>B</b>／畫面右下角按鈕啟動<b>精密掃描加速</b>（3× 速度，持續 5 秒，冷卻 15 秒）。<br>
       注意避開橋墩、鋼纜、電塔等結構物！難度會影響時間、風力、掃描速度、碰撞懲罰、耗電。</p>`,

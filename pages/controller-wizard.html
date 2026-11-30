@@ -489,7 +489,7 @@ function lkEnsure(gp){
   bindSticks(st.look,lkAxes());
   if(!st.lkDet)st.lkDet=new Detector();
 }
-function lkDraw(){ const svg=$('lk-svg'); if(!svg)return; svg.innerHTML=lookSvg(st.look,{sel:new Set(st.lkSel!=null?[st.lkSel]:[])}); lkList(); lkCheck(); }
+function lkDraw(){ const svg=$('lk-svg'); if(!svg)return; svg.innerHTML=lookSvg(st.look,{sel:new Set(st.lkSel!=null?[st.lkSel]:[]),style:'edit'}); lkList(); lkCheck(); }
 function lkList(){ const el=$('lk-list'); if(!el)return;
   el.innerHTML=st.look.parts.filter(p=>p.type!=='stick').map(p=>`<button data-lkp="${p.id}" class="${p.id===st.lkSel?'on':''}">${p.type==='sw'?'🎚':'🔘'} ${esc(p.name||(p.type==='sw'?'撥桿':'按鈕'))}：${esc(lkFnTxt(p)||'不指派')}</button>`).join('');
   el.querySelectorAll('[data-lkp]').forEach(b=>b.onclick=()=>{ st.lkSel=+b.dataset.lkp; lkDraw(); lkProp(); }); }

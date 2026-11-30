@@ -253,7 +253,7 @@ export const LEVELS=[
     metrics:[{key:'scannedCount',label:'完成區段'},{key:'totalSections',label:'總區段'},
              {key:'collisionCount',label:'碰撞次數'},{key:'grade',label:'評級'}],
     doneField:'completed', unlockAfter:null,
-    emoji:'🏗️', desc:'選擇橋梁/電塔/高壓線情境與簡單/中等/困難難度，飛到各巡檢節點附近懸停，進度條累滿即完成區段；按 B 鈕可啟動 3 倍速精密掃描加速，注意避開結構物碰撞與電量/時間耗盡。',
+    emoji:'🏗️', desc:'選擇橋梁/電塔/高壓線情境與簡單/中等/困難難度，飛到各巡檢節點附近懸停，進度條累滿即完成區段；按「動作」鍵（鍵盤 B）可啟動 3 倍速精密掃描加速，注意避開結構物碰撞與電量/時間耗盡。',
     hint:'懸停在節點掃描範圍內別亂飄・精密掃描加速用在關鍵時刻搶時間' },
   { id:'x-rescue', title:'情境體驗：山區搜救', part:'D', file:'levels/x-rescue.html',
     // Phase 5「exp 系列移植」C1 家族第三關（移植自基本版
@@ -276,7 +276,7 @@ export const LEVELS=[
     metrics:[{key:'foundCount',label:'尋獲人數'},{key:'totalTargets',label:'總人數'},
              {key:'collisionCount',label:'地形碰撞'},{key:'grade',label:'評級'}],
     doneField:'completed', unlockAfter:null,
-    emoji:'🏔️', desc:'山難搜救：在起伏山區地形中搜尋倖存者，飛到 1.5m 內即可尋獲；按 B 鈕開啟熱成像大幅提升偵測距離（限時 15 秒，冷卻 20 秒），注意避開地形碰撞與電量/時間耗盡。',
+    emoji:'🏔️', desc:'山難搜救：在起伏山區地形中搜尋倖存者，飛到 1.5m 內即可尋獲；按「動作」鍵（鍵盤 B）開啟熱成像大幅提升偵測距離（限時 15 秒，冷卻 20 秒），注意避開地形碰撞與電量/時間耗盡。',
     hint:'訊號條越滿代表越接近・熱成像留到訊號微弱時開啟效益最大' },
   { id:'x-inspection', title:'情境體驗：建築外牆巡檢', part:'D', file:'levels/x-inspection.html',
     // Phase 5「exp 系列移植」C1 家族第四關（移植自基本版
@@ -299,8 +299,8 @@ export const LEVELS=[
     metrics:[{key:'scannedCount',label:'巡檢格數'},{key:'totalPanels',label:'總格數'},
              {key:'anomalyConfirmed',label:'異常確認'},{key:'collisionCount',label:'碰撞次數'},{key:'grade',label:'評級'}],
     doneField:'completed', unlockAfter:null,
-    emoji:'🏢', desc:'建築外牆巡檢：圍繞建築飛行，懸停在牆面巡檢區累積掃描進度；發現橘色異常面板需飛近後按 B 鈕確認記錄，注意避開建築碰撞與電量/時間耗盡。',
-    hint:'掃描距離太近或太遠都不會累積進度・異常面板要主動按 B 確認才算數' },
+    emoji:'🏢', desc:'建築外牆巡檢：圍繞建築飛行，懸停在牆面巡檢區累積掃描進度；發現橘色異常面板需飛近後按「動作」鍵（鍵盤 B）確認記錄，注意避開建築碰撞與電量/時間耗盡。',
+    hint:'掃描距離太近或太遠都不會累積進度・異常面板要主動按「動作」鍵（鍵盤 B）確認才算數' },
   { id:'x-agri', title:'情境體驗：農業精準噴藥', part:'D', file:'levels/x-agri.html',
     // Phase 5「exp 系列移植」C1 家族第五關／最後一關（移植自基本版
     // exp/exp-agri.html）——玩家物理沿用 core/systems/yaw-drone.js 的
@@ -326,7 +326,7 @@ export const LEVELS=[
     metrics:[{key:'sprayedCount',label:'噴藥格數'},{key:'totalCells',label:'總格數'},
              {key:'collisionCount',label:'碰撞次數'},{key:'grade',label:'評級'}],
     doneField:'completed', unlockAfter:null,
-    emoji:'🌾', desc:'農業精準噴藥：低空飛越 8×5 農田，高度低於 3m 才能噴藥，覆蓋所有格子；按 B 鈕開關噴藥可節省藥水，注意避開樹木/電線桿，藥水或電量不足時飛回西南角補給站回充。',
+    emoji:'🌾', desc:'農業精準噴藥：低空飛越 8×5 農田，高度低於 3m 才能噴藥，覆蓋所有格子；按「動作」鍵（鍵盤 B）開關噴藥可節省藥水，注意避開樹木/電線桿，藥水或電量不足時飛回西南角補給站回充。',
     hint:'噴藥半徑越大越省時間・飛過已噴完的格子時可以關噴藥省藥水' },
   { id:'x-hover-pk', title:'情境體驗：懸停對戰（PK）', part:'D',
     file:'pages/pairing.html?activity=x-hover-pk', playFile:'levels/x-hover-pk.html',

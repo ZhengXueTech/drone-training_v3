@@ -362,7 +362,8 @@ themeLabel();
 /* 音樂與音效：一顆開關（整台電腦記住，預設關）；首頁開著時播背景音樂 */
 import('./core/audio.js').then(async({sfx})=>{
   const mu=await import('./core/home-music.js');
-  const lab=()=>{ $('b-snd').textContent=sfx.enabled?'🔊 音樂':'🔇 音樂'; };
+  const lab=()=>{ $('b-snd').textContent=sfx.enabled?(mu.musicPlaying()?'🔊 ♪ '+mu.musicTrackName():'🔊 音樂'):'🔇 音樂'; };   // 11-30 四首輪流：播放中顯示曲名
+  setInterval(lab,2000);
   $('b-snd').addEventListener('click',()=>{ sfx.toggle(); lab(); if(sfx.enabled){ sfx.play('click'); mu.musicStart(); } else mu.musicStop(); });
   lab(); mu.musicAuto();
 }).catch(()=>{});
