@@ -50,9 +50,9 @@ export const TEMPLATES={
     P('btn',450,269,{name:'中央鍵',label:{kind:'rc',text:'中央鍵'},bind:{b:0},fn:'confirm',flyFn:'back'}),
     P('sw',174,103,{name:'左外撥桿',bind:{a:5,on:-1,mid:0},fn:'arm',swPos:[-1,1]}),P('sw',234,103,{name:'左內撥桿',bind:{a:6,on:-1,mid:0},fn:'back',flyFn:'action',swPos:[-1,0,1]}),
     P('sw',667,103,{name:'右內撥桿',bind:{a:4,on:-1,mid:0},fn:'camCycle',swPos:[-1,0,1]}),P('sw',727,103,{name:'右外撥桿',bind:{a:7,on:-1,mid:0},fn:'gear',swPos:[-1,1]})]},
-  xbox:{name:'Xbox 手把',shape:'pad',test:(id,gp)=>gp&&gp.mapping==='standard'&&!/dualsense|dualshock|wireless controller|054c|playstation/i.test(id),parts:[
+  xbox:{name:'Xbox 手把',shape:'pad',test:(id,gp)=>gp&&gp.mapping==='standard'&&!(/dualsense|dualshock|wireless controller|054c|playstation/i.test(id)&&!/xbox|045e/i.test(id)),parts:[
     P('stick',300,300,{name:'左桿',side:'L'}),P('stick',560,390,{name:'右桿',side:'R'}),...STD_BTNS(['A','B','X','Y','LB','RB','LT','RT','檢視','選單'],'xbox')]},
-  ps:{name:'PS 手把',shape:'pad',test:(id,gp)=>gp&&gp.mapping==='standard'&&/dualsense|dualshock|wireless controller|054c|playstation/i.test(id),parts:[
+  ps:{name:'PS 手把',shape:'pad',test:(id,gp)=>gp&&gp.mapping==='standard'&&/dualsense|dualshock|wireless controller|054c|playstation/i.test(id)&&!/xbox|045e/i.test(id),parts:[
     P('stick',360,390,{name:'左桿',side:'L'}),P('stick',540,390,{name:'右桿',side:'R'}),...STD_BTNS(['✕','○','□','△','L1','R1','L2','R2','Create','Options'],'ps')]},
   rcBlank:{name:'空白遙控器',shape:'rc',parts:[P('stick',288,327,{name:'左桿',side:'L'}),P('stick',612,327,{name:'右桿',side:'R'})]},
   padBlank:{name:'空白手把',shape:'pad',parts:[P('stick',300,320,{name:'左桿',side:'L'}),P('stick',600,320,{name:'右桿',side:'R'})]},

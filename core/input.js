@@ -39,7 +39,7 @@ export const DEF_BTN={confirm:0,back:1,camCycle:9,pilotCycle:8,crouch:13,gear:7,
 const _OLD_BTN={crouch:4,gear:3,mode:2,action:1,selfLevel:5};   // 非標準的內建搖桿（STARTRC／PS2 轉接）維持原本的編號，不套新配置
 const STD_NAME=['A','B','X','Y','LB','RB','LT','RT','⧉','≡','壓左桿','壓右桿','十字↑','十字↓','十字←','十字→'];
 const PS_NAME=['✕','○','□','△','L1','R1','L2','R2','Create','Options','L3','R3','十字↑','十字↓','十字←','十字→'];
-const _isPS=id=>/dualsense|dualshock|wireless controller|054c|playstation/i.test(id);
+const _isPS=id=>/dualsense|dualshock|wireless controller|054c|playstation/i.test(id)&&!/xbox|045e/i.test(id);   // 藍牙 Xbox＝「Xbox Wireless Controller」
 const KB_LABEL={confirm:'Enter',back:'Esc',camCycle:'C',pilotCycle:'V',crouch:'Z',gear:'G',mode:'M',action:'B',selfLevel:'空白鍵'};            // 版本戳記（fairness 頁顯示，供確認檔案已更新）
 
 const STORE_GPMAP  = 'droneSimGpMap';        // 沿用基本版 wizard 儲存（相容）

@@ -24,7 +24,7 @@ export function shapeFor(gp,cfg){
   if(cfg&&cfg.shape)return cfg.shape;
   if(!gp)return 'pad-asym';
   if((cfg&&cfg.throttleType==='bottom')||gp.mapping!=='standard'&&!/xinput|xbox|standard gamepad/i.test(gp.id))return 'rc';
-  if(/dualsense|dualshock|wireless controller|054c|playstation/i.test(gp.id))return 'pad-sym';
+  if(/dualsense|dualshock|wireless controller|054c|playstation/i.test(gp.id)&&!/xbox|045e/i.test(gp.id))return 'pad-sym';   // 藍牙 Xbox 叫「Xbox Wireless Controller」，不是 PS
   return 'pad-asym';
 }
 /* 各功能在這支搖桿上是哪顆鈕／哪個撥桿 → {btn:{編號:[功能…]}, ax:{軸:[功能…]}} */
@@ -41,7 +41,8 @@ export function fnMap(cfg){
   if(!btn[3]&&!Object.values(ax).flat().includes('arm')&&!(cfg?.buttons?.arm>=0)&&!cfg?.profileName)btn[3]=['arm'];
   return {btn,ax};
 }
-let _camLk=false;
+let _camLk=false, _uid=0;
+const uniq=h=>h.replace(/\b(cd(?:Body|Well|Knob|Grip)|lk(?:Stick|Body|Well|Knob|Grip))\b/g,'$1_'+_uid);
 const lab=fns=>fns.map(f=>FN_LABEL[f]+(f==='camCycle'&&_camLk?'🔒':'')).join('／');
 
 /* 2026-11-29 換成老師確認的新風格（跟 S8／Xbox／PS 示意圖同一套：深色機身漸層、搖桿座＋立體搖桿頭、彩色按鍵）。位置座標不變。 */
@@ -65,14 +66,15 @@ export function buildDiagram(host,{shape,gp,cfg,edit}){
   _camLk=gp?camLocked(gp):false;   // 視角鎖住：圖上的「視角」加 🔒
   if(cfg&&cfg.look&&!edit){   // 搖桿精靈第 8 步畫的外觀：照實體位置、零件旁直接寫功能
     const look=cfg.look, have=new Set(look.parts.flatMap(p=>[p.fn,p.flyFn]).filter(Boolean)), miss=Object.keys(DEF_BTN).filter(f=>!have.has(f));
-    host.innerHTML=`<svg viewBox="0 0 900 600" style="width:100%;max-width:620px;display:block;margin:0 auto;font-family:inherit">${lookSvg(look,{tags:false,lockCam:_camLk})}</svg>
-      ${miss.length?`<p class="sub" style="text-align:center;margin:2px 0 0">這支搖桿沒有指派：${miss.map(f=>FN_TEXT[f]).join('、')} → 用鍵盤按</p>`:''}`;
+    _uid++;
+    host.innerHTML=uniq(`<svg viewBox="0 0 900 600" style="width:100%;max-width:620px;display:block;margin:0 auto;font-family:inherit">${lookSvg(look,{tags:false,lockCam:_camLk})}</svg>
+      ${miss.length?`<p class="sub" style="text-align:center;margin:2px 0 0">這支搖桿沒有指派：${miss.map(f=>FN_TEXT[f]).join('、')} → 用鍵盤按</p>`:''}`);
     return { update(gp2){ if(gp2)liveLook(host,look,gp2); } };
   }
   const map=fnMap(cfg), std=gp&&gp.mapping==='standard';
   const S=[]; const T=(x,y,t,a='middle',c='#FFC85C',s=11)=>`<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-size="${s}">${t}</text>`;
   const BTN=(i,x,y,r=13)=>`<circle data-b="${i}" data-off="#2b3344" cx="${x}" cy="${y}" r="${r}" fill="#2b3344" stroke="#56627a" stroke-width="1.5"/>`;
-  const isPS=gp&&/dualsense|dualshock|wireless controller|054c|playstation/i.test(gp.id)&&!/xbox/i.test(gp.id);
+  const isPS=gp&&/dualsense|dualshock|wireless controller|054c|playstation/i.test(gp.id)&&!/xbox|045e/i.test(gp.id);
   const FACE=(i,x,y,r=14)=>{ const f=(isPS||shape==='pad-sym'?FACE_P:FACE_X)[i];
     return `<circle data-b="${i}" data-off="${f[1]}" cx="${x}" cy="${y}" r="${r}" fill="${f[1]}" stroke="#0d1118" stroke-width="1.5"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="14" font-weight="800" fill="${f[2]}" pointer-events="none">${f[0]}</text>`; };
   const STICK=(id,x,y,R)=>`<circle cx="${x}" cy="${y}" r="${R+5}" fill="#11161f"/><circle cx="${x}" cy="${y}" r="${R}" fill="url(#cdWell)" stroke="#4a566b" stroke-width="2" data-stick="${id}"/>
@@ -144,9 +146,11 @@ export function buildDiagram(host,{shape,gp,cfg,edit}){
   const have=new Set([...Object.values(map.btn),...Object.values(map.ax)].flat());
   if(cfg?.dualLabel){ have.add('action'); have.add('confirm'); }   // S8：左內撥桿飛行中＝動作
   const miss=Object.keys(DEF_BTN).filter(f=>!have.has(f));
-  host.innerHTML=`<svg viewBox="0 0 520 300" style="width:100%;max-width:560px;display:block;margin:0 auto;font-family:inherit">${S.join('')}</svg>
+  // 2026-12-01 漸層 id 每張圖不同：同一頁有兩張圖（例：起槳提示裡的圖被藏起來）時，Chrome 會去找被藏起來那張的漸層 → 機身變透明
+  _uid++;
+  host.innerHTML=uniq(`<svg viewBox="0 0 520 300" style="width:100%;max-width:560px;display:block;margin:0 auto;font-family:inherit">${S.join('')}</svg>
     <p class="sub" style="text-align:center;margin:4px 0 0">左桿：${capL}　｜　右桿：${capR}${fnBased&&shape!=='rc'?'':''}${shape==='rc'?'（以美國手顯示）':''}</p>
-    ${miss.length?`<p class="sub" style="text-align:center;margin:2px 0 0">這支搖桿沒有指派：${miss.map(f=>FN_LABEL[f]).join('、')} → 用鍵盤按</p>`:''}`;
+    ${miss.length?`<p class="sub" style="text-align:center;margin:2px 0 0">這支搖桿沒有指派：${miss.map(f=>FN_LABEL[f]).join('、')} → 用鍵盤按</p>`:''}`);
   const q=s=>host.querySelector(s);
   const dot=(id,x,y)=>{ const d=q('#dot'+id); if(!d)return; const r=+d.dataset.r;
     d.setAttribute('cx',+d.dataset.cx+Math.max(-1,Math.min(1,x))*r); d.setAttribute('cy',+d.dataset.cy-Math.max(-1,Math.min(1,y))*r); };

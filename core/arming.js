@@ -215,7 +215,7 @@ export const armHub={
         else if(mm==='pad'&&s._yFree){ const y=svg.querySelector('[data-b="3"]'); if(y)ring(+y.getAttribute('cx'),+y.getAttribute('cy'),21,'#FFC85C'); }
       }).catch(()=>{}); }
   },
-  _yName(s){ const gp=s._pad==null?null:this.input.gamepads().find(g=>g.index===s._pad); return gp&&/dualsense|dualshock|wireless controller|054c|playstation/i.test(gp.id)&&!/xbox/i.test(gp.id)?'△':'Y'; },
+  _yName(s){ const gp=s._pad==null?null:this.input.gamepads().find(g=>g.index===s._pad); return gp&&/dualsense|dualshock|wireless controller|054c|playstation/i.test(gp.id)&&!/xbox|045e/i.test(gp.id)?'△':'Y'; },
   _svg(kind){
     if(kind==='sw')return `<svg width="120" height="70" viewBox="0 0 120 70"><rect x="10" y="10" width="100" height="50" rx="10" fill="#1d2a40" stroke="#8aa"/>
       <rect x="54" y="18" width="12" height="34" rx="6" fill="#0b1220" stroke="#8aa"/><circle cx="60" cy="26" r="7" fill="#ffb44a"/>

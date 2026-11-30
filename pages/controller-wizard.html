@@ -426,7 +426,7 @@ function render0(){
     // 標準手把：和建議配置比對，不一樣的列出來（設定時按錯常常自己不會發現），可一鍵套用
     if(hasLook){}
     else if(curGp()?.mapping==='standard'){
-      const NM=/dualsense|dualshock|wireless controller|054c|playstation/i.test(st.gpId)
+      const NM=/dualsense|dualshock|wireless controller|054c|playstation/i.test(st.gpId)&&!/xbox|045e/i.test(st.gpId)
         ?['✕','○','□','△','L1','R1','L2','R2','Create','Options','L3','R3','十字↑','十字↓','十字←','十字→']
         :['A','B','X','Y','LB','RB','LT','RT','⧉','≡','壓左桿','壓右桿','十字↑','十字↓','十字←','十字→'];
       const diff=BTN_STEPS.filter(b=>st.profile.buttons[b[0]]!==DEF_BTN[b[0]]||st.profile.axBtns.some(a=>a.fn===b[0]));
