@@ -48,6 +48,7 @@ class Seat{
     const m=this.m=gp?(cfg?.axBtns?.find(b=>b.fn==='arm')?'switch':isRC(gp,cfg)?'rc':'pad'):(p.device==='touch'?'touch':'kb');
     this.kbCode=kbCode; this._pad=gp?gp.index:null; this._gpRef=gp; this._cfg=cfg;
     const lowT=(m==='switch'||m==='rc')?p.throttle<-0.8:p.throttle<0.15;
+    this.thr=p.throttle;   // 2026-11-30 槳葉轉速用
     if(this.hub.modal()){ this._kb=false; this._click=false; this._g=0; this._spin=0; this.gesturing=false;   // 選單開著：按鍵是給選單的，不起槳也不停槳
       return (!this.armed||this._relLock)?{...p,...NEUTRAL}:p; }
     let want=null;
@@ -121,6 +122,10 @@ export const armHub={
     if(!Array.isArray(list))return null;
     const hit=list.find(x=>{ const c=x.controller||{}; return c.type==='gamepad'?key==='g'+c.gpIndex:c.type==='keyboard'?key==='k'+(c.layout||'KB1'):c.type==='touch'?key==='t'+(c.seat||0):false; });
     return hit?(hit.label||hit.seat):null; }catch{ return null; } },
+  /* 2026-11-30 3D 槳葉跟著起槳轉：找離這個位置最近（1.2 m 內）的席位 → {armed, thr(0～1), air} ；找不到＝null */
+  near(pos){ let best=null,bd=1.44; for(const s of this.seats.values()){ const d=s.drone; if(!d||!d.pos)continue;
+      const dx=d.pos.x-pos.x, dy=d.pos.y-pos.y, dz=d.pos.z-pos.z, q=dx*dx+dy*dy+dz*dz; if(q<bd){ bd=q; best=s; } }
+    if(!best)return null; const t=best.thr??-1; return {armed:best.armed,thr:Math.max(0,Math.min(1,best.m==='switch'||best.m==='rc'?(t+1)/2:t)),air:best.airborne()}; },
   active(){ const now=performance.now(); return [...this.seats.values()].filter(s=>now-s._lastT<600).sort((a,b)=>a.label.localeCompare(b.label)); },
   modal(){ return !!(globalThis.__ndUI&&globalThis.__ndUI.modalOpen); },
   /* 玩家的飛機還沒起槳過（reset 之後）→ 關卡時間凍住 */

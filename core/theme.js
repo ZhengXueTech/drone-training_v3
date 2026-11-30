@@ -281,7 +281,10 @@ export function settleOnGround(mesh,drone,{sink}={}){
   for(const [l,i0] of u.lights) l.intensity=i0*k;
   // 擬真足球無人機：槳的轉速跟離地程度連動（停地＝槳停）
   const now=performance.now(), dt=u._t?Math.min(0.1,(now-u._t)/1000):0; u._t=now;
-  if(u.props)spinCageProps(mesh,dt,k);
+  // 2026-11-30 起槳：地上起槳後槳葉慢慢轉（怠速）、推油門轉更快；停槳＝停（就算還在空中、正在掉）
+  let ks=k; const ar=globalThis.__ndArmHub&&globalThis.__ndArmHub.near?globalThis.__ndArmHub.near(drone?drone.pos:mesh.position):null;
+  if(ar)ks=ar.armed?Math.max(k,0.25+0.5*ar.thr):0;
+  if(u.props)spinCageProps(mesh,dt,ks);
 }
 
 /* ── v3：所有關卡自動停地（engine.js 每幀呼叫 settleAll）──
@@ -289,7 +292,24 @@ export function settleOnGround(mesh,drone,{sink}={}){
    畫面渲染之前，這裡統一把太低的球抬到「底部碰地」，關卡檔不用改。 */
 const _cages=new Set();
 export function registerCage(mesh){ if(mesh)_cages.add(mesh); }
+/* 任務系機體（drone-styles.js rotor()）：只轉槳，不動位置 */
+const _spinners=new Set();
+export function registerSpinner(g){ if(g)_spinners.add(g); }
+let _spT=0;
+function spinAll(){
+  const now=performance.now(), dt=_spT?Math.min(0.1,(now-_spT)/1000):0; _spT=now;
+  const hub=globalThis.__ndArmHub;
+  for(const g of _spinners){
+    if(!g.parent){ if(g.userData._attached)_spinners.delete(g); continue; } g.userData._attached=true;
+    g.getWorldPosition(_wp); const ar=hub&&hub.near?hub.near(_wp):null;
+    const k=ar?(ar.armed?0.25+0.75*ar.thr:0):1;      // 沒有起槳系統的頁面（首頁背景、機庫）＝照常轉
+    for(const r of g.userData.rotors||[]){ r.rotation.y+=(r.userData.dir||1)*dt*(k>0.02?20+30*k:0);
+      if(r.userData.disc)r.userData.disc.material.opacity=0.04+0.16*k; }
+  }
+}
+const _wp=new THREE.Vector3();
 export function settleAll(){
+  spinAll();
   for(const m of _cages){
     if(m.parent){ m.userData._attached=true; settleOnGround(m,null); }
     else if(m.userData._attached) _cages.delete(m);        // 已經從場景拿掉（換機體、關卡重來）

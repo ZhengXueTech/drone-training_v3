@@ -21,7 +21,7 @@
    ============================================================ */
 import * as THREE from 'three';
 import { buildSoccerCage, ballPrefsGet, ballBuildOpts, TAIL_COLORS } from './drone-soccer-cage.js';   // v3
-import { registerCage } from './theme.js';                                                          // v3
+import { registerCage, registerSpinner } from './theme.js';                                                          // v3
 const V3_BALL=(()=>{ try{ return new URLSearchParams(location.search).get('ball')!=='classic'; }catch{ return true; } })();   // ?ball=classic＝看 v2 原本的機體
 
 const BR = 0.11; // 足球系機體半徑（公尺）
@@ -308,14 +308,20 @@ export function taskColorSet(code,i){ try{ localStorage.setItem(TASK_COLOR_KEY(c
 const pal=(code,o)=>{ const L=TASK_PALETTES[code]; const p=L[o&&o.palette!=null?o.palette:taskColorGet(code)]||L[0]; return p; };
 const std=(c,m=.35,r=.5)=>new THREE.MeshStandardMaterial({color:c,metalness:m,roughness:r});
 const glow=c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:2.2});
+let _rotorN=0;
+/* 2026-11-30 收集機體裡所有槳（rotor() 做的），交給 theme.js 依起槳狀態轉 */
+function regRotors(g){ const r=[]; g.traverse(o=>{ if(o.userData&&o.userData.rotorSpin)r.push(o.userData.rotorSpin); }); if(r.length){ g.userData.rotors=r; registerSpinner(g); } return g; }
 /* 一支旋翼：馬達＋兩片槳（實體）＋淡淡的旋轉盤 */
 function rotor(r,armCol,bladeCol){
   const g=new THREE.Group();
   const mot=new THREE.Mesh(new THREE.CylinderGeometry(r*.16,r*.18,r*.28,12),std(armCol,.6,.35)); g.add(mot);
-  const blade=new THREE.Mesh(new THREE.BoxGeometry(r*2,r*.03,r*.16),std(bladeCol,.2,.6)); blade.position.y=r*.17; g.add(blade);
-  const blade2=blade.clone(); blade2.rotation.y=Math.PI/2.6; g.add(blade2);
+  // 2026-11-30 槳葉放在會轉的子群組（theme.js spinAll：起槳後才轉、油門越大越快）
+  const sp=new THREE.Group(); g.add(sp);
+  const blade=new THREE.Mesh(new THREE.BoxGeometry(r*2,r*.03,r*.16),std(bladeCol,.2,.6)); blade.position.y=r*.17; sp.add(blade);
+  const blade2=blade.clone(); blade2.rotation.y=Math.PI/2.6; sp.add(blade2);
   const disc=new THREE.Mesh(new THREE.CircleGeometry(r,28),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.10,depthWrite:false,side:THREE.DoubleSide}));
   disc.rotation.x=-Math.PI/2; disc.position.y=r*.19; g.add(disc);
+  sp.userData.disc=disc; sp.userData.dir=(_rotorN++%2)?1:-1; g.userData.rotorSpin=sp;
   return g;
 }
 function arm(len,thick,col){ const a=new THREE.Mesh(new THREE.CylinderGeometry(thick,thick,len,10),std(col,.4,.45)); a.rotation.z=Math.PI/2; return a; }
@@ -515,7 +521,7 @@ export function buildDroneStyle(code,opts={}){
   // （core/physics.js、core/systems/soccer.js 的 BR 等）完全不受影響。
   const scale=(opts.scale!=null)?opts.scale:droneVisualScaleGet();
   if(scale && scale!==1) g.scale.setScalar(scale);
-  return g;
+  return regRotors(g);
 }
 
 /* 2026-11-29 PK 每席選機體：直接蓋情境專屬機（不看 nd3.taskDrone、不換成球機），palette＝配色編號 */
@@ -523,7 +529,7 @@ export function buildSceneDrone(code,opts={}){
   const def=DRONE_STYLES.find(s=>s.code===code); if(!def)return null;
   const inner=def.build({...opts,showCargo:false});
   let g=inner; if(def.noseAxis==='+z'){ g=new THREE.Group(); inner.rotation.y=Math.PI; g.add(inner); Object.assign(g.userData,inner.userData); }
-  g.userData.styleCode=code; return g;
+  g.userData.styleCode=code; return regRotors(g);
 }
 /* 我的球機（不管關卡原本是什麼樣式） */
 export function buildMyBall(opts={}){ return v3Ball('trainer-orb',{...opts,scale:opts.scale??1}); }

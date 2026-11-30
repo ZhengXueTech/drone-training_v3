@@ -367,6 +367,8 @@ engine.start(dt=>{
   for(let i=0;i<N_SEATS;i++){
     const d=drones[i], p=P[i];
     let inp={throttle:0,yaw:0,pitch:0,roll:0};
+    // 2026-11-30 倒數期間真人也先讀一次輸入（只為了起槳）：飛機連上起槳系統 → 還沒起槳時倒數暫停，全員起槳才開始數
+    if(phase==='count'&&!isAI(i)){ const c=seatList[i].controller; const ip=input.playerFor(c?.type==='touch'?{...c,seat:i}:c); inp={throttle:0,yaw:0,pitch:0,roll:0,_arm:ip._arm}; }
     if(racing&&!p.finished){
       if(isAI(i))inp=aiInput(i);
       else{ const c=seatList[i].controller; const ip=input.playerFor(c?.type==='touch'?{...c,seat:i}:c); inp={throttle:ip.throttle,yaw:ip.yaw,pitch:ip.pitch,roll:ip.roll,_arm:ip._arm};   // _arm：起槳（core/arming.js）
