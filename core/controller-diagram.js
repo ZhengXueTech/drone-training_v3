@@ -12,6 +12,7 @@
    不依賴 three.js。
    ============================================================ */
 import { DEF_BTN, handSwapFor, camLocked } from './input.js';
+import { lookSvg, liveLook, FN_TEXT } from './layout-kit.js';   // 2026-11-30 設定檔有外觀（look）就照它畫
 
 export const SHAPES=[['pad-asym','手把（左桿在上）'],['pad-sym','手把（雙桿在下）'],['rc','遙控器']];
 export const FN_LABEL={arm:'🔓起槳',confirm:'確認',back:'返回／暫停',gear:'檔位',mode:'模式',camCycle:'視角',pilotCycle:'站位',
@@ -62,6 +63,12 @@ function padPos(shape){
 
 export function buildDiagram(host,{shape,gp,cfg,edit}){
   _camLk=gp?camLocked(gp):false;   // 視角鎖住：圖上的「視角」加 🔒
+  if(cfg&&cfg.look&&!edit){   // 搖桿精靈第 8 步畫的外觀：照實體位置、零件旁直接寫功能
+    const look=cfg.look, have=new Set(look.parts.flatMap(p=>[p.fn,p.flyFn]).filter(Boolean)), miss=Object.keys(DEF_BTN).filter(f=>!have.has(f));
+    host.innerHTML=`<svg viewBox="0 0 900 600" style="width:100%;max-width:620px;display:block;margin:0 auto;font-family:inherit">${lookSvg(look,{tags:false,lockCam:_camLk})}</svg>
+      ${miss.length?`<p class="sub" style="text-align:center;margin:2px 0 0">這支搖桿沒有指派：${miss.map(f=>FN_TEXT[f]).join('、')} → 用鍵盤按</p>`:''}`;
+    return { update(gp2){ if(gp2)liveLook(host,look,gp2); } };
+  }
   const map=fnMap(cfg), std=gp&&gp.mapping==='standard';
   const S=[]; const T=(x,y,t,a='middle',c='#FFC85C',s=11)=>`<text x="${x}" y="${y}" text-anchor="${a}" fill="${c}" font-size="${s}">${t}</text>`;
   const BTN=(i,x,y,r=13)=>`<circle data-b="${i}" data-off="#2b3344" cx="${x}" cy="${y}" r="${r}" fill="#2b3344" stroke="#56627a" stroke-width="1.5"/>`;

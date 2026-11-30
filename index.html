@@ -303,7 +303,11 @@ function chooseCh(id,focus){
     $('chp-k').textContent=`第 ${c.n} 章`; $('chp-t').textContent=c.emoji+' '+c.title; $('chp-d').textContent=c.desc;
     $('chp-st').textContent=c.soon?'即將推出':`已完成 ${chDone(c)} / ${c.levels.length}`;
     const lvs=$('chp-lvs'); lvs.innerHTML='';
-    for(const id of c.levels){ const l=lv(id); if(!l)continue;
+    // 2026-11-30 章節可分區（groups：第 2 章＝劇情主線＋單項練習場）；沒有 groups 就照 levels 一排
+    const gHead=g=>{ const h=document.createElement('div'); h.className='chp-grp'; h.style.cssText='grid-column:1/-1;margin:10px 0 2px;font-weight:800;font-size:17px';
+      h.innerHTML=esc(g.title)+(g.sub?`<span style="font-weight:400;font-size:14px;color:var(--sub);margin-left:10px">${esc(g.sub)}</span>`:''); lvs.appendChild(h); };
+    const seq=c.groups?c.groups.flatMap(g=>[g,...g.levels]):c.levels;
+    for(const id of seq){ if(typeof id==='object'){ gHead(id); continue; } const l=lv(id); if(!l)continue;
       const a=document.createElement('a'); a.className='lv'+(done(id)?' done':''); a.href=l.file;
       const pv=PVP_OF[id]&&lv(PVP_OF[id]);
       a.innerHTML=`<span class="t">${esc(l.emoji||'')} ${esc(l.title.replace(/^情境體驗：/,''))}</span><span class="d">${esc(l.desc||'')}</span>
@@ -330,9 +334,9 @@ function chooseCh(id,focus){
 /* 對戰模式：場地分三組（2026-11-29 老師同意：足球／競速／情境對戰） */
 { const live=LEVELS.filter(l=>(l.modes||[]).some(m=>m==='pvp'||m==='pk-live'));
   const nm=l=>esc((l.emoji?l.emoji+' ':'')+l.title.replace(/^情境體驗：/,'').replace(/（PK）$/,''));
-  const G=[{t:'⚽ 無人機足球',d:'1v1～3v3，可以跟 AI 混著組隊。',f:l=>/soccer/.test(l.id)},
+  const G=[{t:'⚽ 無人機足球',d:'1v1～3v3，可以跟 AI 混著組隊。',f:l=>/soccer|goalkeeper/.test(l.id)}   /* 11-30 守門移到第 3 章，對戰也跟著放足球組 */,
            {t:'🏁 競速',d:'改裝賽道上同場比圈速，最多 4 人。',f:l=>/^race/.test(l.id)},
-           {t:'🎯 情境對戰',d:'兩人分割畫面，比誰任務做得多、做得快。',f:l=>!/soccer|^race/.test(l.id)}];
+           {t:'🎯 情境對戰',d:'兩人分割畫面，比誰任務做得多、做得快。',f:l=>!/soccer|goalkeeper|^race/.test(l.id)}];
   $('pv-groups').innerHTML=G.map(g=>{ const ls=live.filter(g.f); if(!ls.length)return '';
     return `<div class="vg"><h3>${g.t}</h3><p>${g.d}</p><div class="acts">${ls.map(l=>`<a class="btn ${ls.length===1?'pri':'sec'} sm" href="${esc(l.file)}">${nm(l)}</a>`).join('')}</div></div>`; }).join(''); }
 

@@ -164,6 +164,10 @@ export function profileToCfg(p){
   const cfg={axes,buttons,deadzone:p.deadzone??0.08,expo:p.expo??0,
     throttleType:p.throttleType||'center',profileName:p.name||p.id,shape:p.shape||null,labels:p.labels||null,layout:p.layout||null,hide:p.hide||null};
   if(p.axBtns&&p.axBtns.length)cfg.axBtns=p.axBtns.map(b=>({...b}));
+  // 2026-11-30 外觀（look，搖桿精靈第 8 步畫的）＋選單／飛行用途不同（fly：飛行中的按鍵指派，例 S8 中央鍵 選單＝確認、飛行＝暫停）
+  if(p.look&&Array.isArray(p.look.parts))cfg.look=p.look;
+  if(p.fly){ const fb={}; for(const fn of FN_NAMES){ const b=p.fly.buttons?.[fn]; fb[fn]=Number.isInteger(b)?b:-1; }
+    cfg.fly={buttons:fb,axBtns:(p.fly.axBtns||[]).map(b=>({...b}))}; cfg.ctx=true; }
   _cfgCache.set(p,cfg);
   return cfg;
 }

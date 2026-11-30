@@ -112,7 +112,10 @@ export function gpCfgRead(gp){
   if(!gp) return null;
   // Phase 7：搖桿設定檔（精靈做的／老師放進資料夾的）優先；沒有才走下面原本的判斷
   const prof=profileFor(gp);
-  if(prof) return profileToCfg(prof);
+  if(prof){ const c=profileToCfg(prof);
+    // 選單／飛行用途不同的設定檔：飛行中換成 fly 那一套（同一個物件重複用，避免每次都新建）
+    if(c.fly&&!menuCtx()){ if(!c._flyCfg)c._flyCfg={...c,buttons:c.fly.buttons,axBtns:c.fly.axBtns}; return c._flyCfg; }
+    return c; }
   const id = gp.id.toLowerCase();
   if(id.includes('startrc'))                                        return menuCtx()?_S8_MENU:_S8_FLY;
   if(id.includes('xinput'))                                         return _XBOX_360_CFG;

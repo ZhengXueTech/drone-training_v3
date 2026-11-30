@@ -197,6 +197,11 @@ export const armHub={
         const svg=host.querySelector('svg'); if(!svg)return; svg.style.maxWidth='380px';
         const NS='http://www.w3.org/2000/svg', ring=(cx,cy,r,col)=>{ const c=document.createElementNS(NS,'circle'); c.setAttribute('cx',cx); c.setAttribute('cy',cy); c.setAttribute('r',r);
           c.setAttribute('fill','none'); c.setAttribute('stroke',col); c.setAttribute('stroke-width','3'); c.setAttribute('stroke-dasharray','5 4'); svg.appendChild(c); return c; };
+        // 2026-11-30 設定檔有外觀（look）：照零件位置圈（座標系 900×600）
+        if(cfg&&cfg.look){ for(const p of cfg.look.parts){
+            if(p.type==='stick'){ const sx=p.side==='R'?-1:1; ring(p.x+sx*30,p.y+30,24,'#FFC85C'); }
+            else if(p.fn==='arm'||p.flyFn==='arm')ring(p.x,p.y,p.type==='sw'?50:30,'#FFC85C'); }
+          return; }
         // 手勢目標：兩支搖桿往「下、內」的位置（虛線圈），學生把搖桿頭推進圈裡
         for(const [id,sx] of [['L',1],['R',-1]]){ const d=svg.querySelector('#dot'+id); if(!d)continue; const r=+d.dataset.r;
           ring(+d.dataset.cx+sx*r*0.72,+d.dataset.cy+r*0.72,13,'#FFC85C'); }

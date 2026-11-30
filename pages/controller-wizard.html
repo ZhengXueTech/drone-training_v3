@@ -144,6 +144,7 @@ details.adv .box{background:rgba(11,27,51,.6);}
 import { InputManager, gpCfgRead, DEF_BTN } from '../core/input.js';
 import { buildDiagram, shapeFor, SHAPES } from '../core/controller-diagram.js';
 import { createStickGuide } from '../core/stick-guide.js';   // 2026-10-07 示範動作＋搖桿範圍
+import { SHAPES as LK_SHAPES, LABEL_SETS, FN_TEXT, FN_ORDER, TEMPLATES, templateFor, makeLook, bindSticks, lookSvg, liveLook, lookToButtons, Detector, swKind, suggestFn, freeSpotFor, bindTag } from '../core/layout-kit.js';   // 2026-11-30 第 8 步：外觀與按鍵
 import { cloudSource, cloudError, listCloudProfiles, uploadProfile, pingCloud, setGasUrl, gasUrl, cloudState, fetchCloudProfiles, saveProfile, deleteProfile, listLocalProfiles, listFileProfiles, exportProfiles, importProfiles, envInfo, AXIS_NAMES, profileFor, profileSource, setDraftProfile }
   from '../core/controller-profiles.js';
 
@@ -172,7 +173,7 @@ const STORE_CAL='nd.settings.gpCal2';
 let st=null, input=null;
 const niceName=id=>(id.replace(/\s*\((?:STANDARD GAMEPAD|Vendor|XInput).*$/i,'').trim()||id).substring(0,40);
 const mkState=()=>({labels:{},noise:0,sampling:null,pendSw:null,step:0,gpIndex:null,gpId:'',rest:[],axes:{},used:new Set(),thr:null,throttleType:null,detected:null,
-  buttons:{},axBtns:[],btnStep:0,holdT:0,cand:null,base:null,name:'',shape:null,layout:{},hide:[],thr0:null,thrDown:null,editOne:null,editBackup:null,defaultsDone:false,keepButtons:false});
+  buttons:{},axBtns:[],look:null,lkSel:null,lkDet:null,fly:null,btnStep:0,holdT:0,cand:null,base:null,name:'',shape:null,layout:{},hide:[],thr0:null,thrDown:null,editOne:null,editBackup:null,defaultsDone:false,keepButtons:false});
 function reset(){ st=mkState(); input=null; setDraftProfile(null); render(); }
 
 /* ── 上一步／單顆修改／編輯已存的設定（2026-10-06，老師回饋：不小心跳過或最後想改一顆，都不該整個重來）── */
@@ -194,6 +195,7 @@ function back(){
 /* 確認頁按某個功能旁的「改」：只重設那一顆，其他都保留 */
 function editFn(i){
   const fn=BTN_STEPS[i][0];
+  if(st.look){ const p=st.look.parts.find(q=>q.fn===fn||q.flyFn===fn); st.lkSel=p?p.id:null; st.lkDet=null; setDraftProfile(null); input=null; go(7); return; }
   st.editBackup={btn:st.buttons[fn],ab:st.axBtns.find(a=>a.fn===fn)||null};
   clearFn(fn); st.editOne=i; st.btnStep=i; setDraftProfile(null); input=null; go(7);
 }
@@ -211,6 +213,7 @@ function editSaved(id){
   for(const n of AXIS_NAMES){ const a=p.axes[n]; st.axes[n]={i:a.i,inv:!!a.inv,rest:a.rest??0,min:a.min??-1,max:a.max??1,relRaw:a.rest??0}; st.used.add(a.i); }
   st.throttleType=st.detected=p.throttleType||'center';
   st.buttons={...(p.buttons||{})}; st.axBtns=(p.axBtns||[]).map(a=>({...a}));
+  st.look=p.look?JSON.parse(JSON.stringify(p.look)):null; st.fly=p.fly||null;
   st.name=p.name||''; st.shape=p.shape||null; st.defaultsDone=true; st.labels={...(p.labels||{})}; st.layout={...(p.layout||{})}; st.hide=[...(p.hide||[])];
   $('list-msg').textContent='';
   finishDetect(); scrollTo({top:0,behavior:'smooth'});
@@ -357,22 +360,26 @@ function render0(){
       ['roll','把<b class="warn">往右飛</b>的桿推到底，停住','美國手是右手往右。']][s-4];
     S.innerHTML=`<h2>第 ${s+1} 步：${AXN[name]}</h2><p class="big">${txt}</p><p class="sub">${tip}</p><p id="hint" class="sub"></p><div id="sg"></div>`;
   }else if(s===7){
-    const b=BTN_STEPS[st.btnStep];
-    const how=b[3]==='arm'?'把你要當「<b class="warn">'+b[1]+'</b>」的撥桿撥到「起槳（開）」的那一邊；按鈕也可以（按一下起槳、再按一下停槳）'
-      :b[3]==='hold'?'按住你要當「<b class="warn">'+b[1]+'</b>」的按鈕；用撥桿的話，撥到「開」的那一邊'
-      :b[3]==='gear'?'按一下你要當「<b class="warn">'+b[1]+'</b>」的按鈕；用撥桿的話，撥到「二檔」的那一邊'
-      :'按一下你要當「<b class="warn">'+b[1]+'</b>」的按鈕，或撥一下開關';
-    const std=curGp()?.mapping==='standard';
-    S.innerHTML=`<h2>第 8 步：按鍵（${st.btnStep+1}/${BTN_STEPS.length}）${st.btnStep<REQUIRED?'　<span class="warn">必要</span>':'　<span class="sub">可略過</span>'}</h2>
-      <p class="big">${how}</p><p class="sub">${b[2]}。${b[3]==='gear'?'用撥桿的好處：撥到哪邊就是哪一檔，跟真的遙控器一樣。':''}
-        ${st.btnStep>=REQUIRED?'可以和「確認」或「返回」共用同一顆（選單和飛行不會同時用到），但不能和其他飛行中的功能共用。':''}
-        略過的功能${std?'會用標準手把的預設位置':'就改用鍵盤（畫面下方的提示會自動改成鍵盤按法）'}。</p>
-      <div class="row">${st.editOne!=null
-        ?'<button id="b-clear">不指派這顆（改用鍵盤）</button><button id="b-cancel">取消，維持原本的</button>'
-        :'<button id="b-skip">略過這一顆</button><button id="b-skipall">'+(std?'剩下的都用建議配置':'剩下的全部略過')+'</button>'}</div>
-      <p class="sub">已指派：${Object.keys(st.buttons).concat(st.axBtns.map(a=>a.fn)).map(k=>BTN_STEPS.find(x=>x[0]===k)[1]).join('、')||'（無）'}</p>`;
-    if(st.editOne!=null){ $('b-clear').onclick=()=>{ st.editOne=null; st.editBackup=null; finishDetect(); }; $('b-cancel').onclick=cancelEdit; }
-    else{ $('b-skip').onclick=()=>nextBtn(); $('b-skipall').onclick=()=>finishDetect(); }
+    /* 2026-11-30 老師同意：按鍵改成「外觀優先」——選範本 → 每個開關動一下（圖上沒有的自動加上去）→ 指派功能 */
+    const gp=curGp(); lkEnsure(gp);
+    S.innerHTML=`<h2>第 8 步：外觀與按鍵</h2>
+      <p class="big">每個<b class="warn">撥桿撥一下、按鈕按一下</b>：圖上有的會亮起來；圖上還沒有的會<b class="ok">自動加上去</b>。</p>
+      <p class="sub">撥桿請先全部撥到「關」（下面）再開始，撥上去的那一邊就是「開」。自動加的零件可以拖到跟實體一樣的位置；點零件可以改功能。</p>
+      <div class="row"><span class="sub">範本：</span>${Object.entries(TEMPLATES).map(([k,t])=>`<button data-tpl="${k}" class="${st.look.tpl===k?'on':''}">${t.name}</button>`).join('')}</div>
+      <div class="row"><span class="sub">外型：</span>${Object.entries(LK_SHAPES).map(([k,t])=>`<button data-lshape="${k}" class="${st.look.shape===k?'on':''}">${t.name}</button>`).join('')}
+        <span class="sub" style="margin-left:8px">大小</span><input type="range" id="lk-scale" min="0.7" max="1.3" step="0.05" value="${st.look.scale||1}" style="width:110px"></div>
+      <div class="lk-wrap" style="display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:12px;align-items:start">
+        <svg id="lk-svg" viewBox="0 0 900 600" style="width:100%;background:#0a1628;border-radius:12px;touch-action:none;user-select:none"></svg>
+        <div id="lk-prop" class="box" style="margin:0;padding:10px 12px"></div></div>
+      <div id="lk-list" class="row" style="margin-top:8px"></div>
+      <p class="sub" id="lk-msg"></p>
+      <div class="row"><button class="primary" id="lk-done">完成，下一步 →</button><a class="btn" href="controller-layout.html" target="_blank">進階：獨立的外觀配置頁（老師量新遙控器用）</a></div>`;
+    S.querySelectorAll('[data-tpl]').forEach(b=>b.onclick=()=>{ if(st.look.parts.some(p=>p._auto)&&!confirm('換範本會清掉剛剛自動加上去的零件，確定？'))return;
+      st.look=bindSticks(makeLook(b.dataset.tpl),lkAxes()); st.lkSel=null; st.lkDet=new Detector(); render(); });
+    S.querySelectorAll('[data-lshape]').forEach(b=>b.onclick=()=>{ st.look.shape=b.dataset.lshape; render(); });
+    $('lk-scale').oninput=e=>{ st.look.scale=+e.target.value; lkDraw(); };
+    $('lk-done').onclick=lkFinish;
+    lkBindCanvas(); lkDraw(); lkProp();
   }else if(s===8){
     S.innerHTML=`<h2>第 9 步：確認方向</h2><p>動一動搖桿，畫面上的綠點要跟著你的手走（以美國手配置顯示）。</p>
       <h2 style="margin-top:6px;text-align:center">① 搖桿範圍檢查</h2>
@@ -380,7 +387,7 @@ function render0(){
       <div id="sg8"></div>
       <div class="row" style="justify-content:center"><button id="b-sg-clear">清除範圍，重畫一次</button><span class="sub" id="sg8-msg"></span></div>
       <h2 style="margin-top:22px;text-align:center">② 按鍵對照圖</h2>
-      <div class="row" style="justify-content:center"><span class="sub">示意圖外型（選最像的，不影響操作）：</span>
+      <div class="row" id="shape-row" style="justify-content:center"><span class="sub">示意圖外型（選最像的，不影響操作）：</span>
         ${SHAPES.map(([k,n])=>`<button data-shape="${k}" class="${(st.profile.shape||'')===k?'on':''}">${n}</button>`).join('')}</div>
       <div id="diag-s8" style="margin-top:8px"></div>
       <div class="row" id="mv-row" style="justify-content:center;display:none"><button id="b-move">✥ 調整圖上的位置</button><button id="b-move-reset">↺ 位置還原</button>
@@ -410,12 +417,15 @@ function render0(){
     $('b-move').onclick=()=>{ moveMode=!moveMode; mvPaint(); diagKey=''; };
     $('b-move-reset').onclick=()=>{ st.layout={}; st.hide=[]; delete st.profile.layout; delete st.profile.hide; setDraftProfile(st.profile); diagKey=''; dup.done={}; };
     mvPaint(); bindMove($('diag-s8'));
+    const hasLook=!!st.profile.look;   // 第 8 步畫了外觀：圖就照外觀畫，外型／排位置／取名字都在第 8 步做過了
+    if(hasLook){ $('shape-row').style.display='none'; $('mv-row').style.display='none'; moveMode=false; }
     $('nm').value=st.name;
     $('nm').oninput=e=>st.name=e.target.value;
     S.querySelectorAll('[data-shape]').forEach(b=>b.onclick=()=>{ st.shape=st.profile.shape=b.dataset.shape; setDraftProfile(st.profile); render(); });
     S.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editFn(+b.dataset.edit));
     // 標準手把：和建議配置比對，不一樣的列出來（設定時按錯常常自己不會發現），可一鍵套用
-    if(curGp()?.mapping==='standard'){
+    if(hasLook){}
+    else if(curGp()?.mapping==='standard'){
       const NM=/dualsense|dualshock|wireless controller|054c|playstation/i.test(st.gpId)
         ?['✕','○','□','△','L1','R1','L2','R2','Create','Options','L3','R3','十字↑','十字↓','十字←','十字→']
         :['A','B','X','Y','LB','RB','LT','RT','⧉','≡','壓左桿','壓右桿','十字↑','十字↓','十字←','十字→'];
@@ -465,11 +475,71 @@ function render0(){
   // 2026-10-07 老師回饋「上一步、下一步不明顯」：固定放在最下面一列，左邊上一步、右邊下一步（可以按的時候會發亮）
   if(s>=2&&s<=7&&st.editOne==null){
     const can=s===3&&!!st.throttleType;
-    const mid=s===3?(can?'確認油門類型後，按右邊的「下一步」':'先按上面的「✋ 放開了」'):s===7?'按下按鈕（或撥開關）後會自動到下一顆':'照上面的示範做，抓到後會自動到下一步';
+    const mid=s===3?(can?'確認油門類型後，按右邊的「下一步」':'先按上面的「✋ 放開了」'):s===7?'每個開關動一下；都在圖上、功能也對了，按「完成，下一步」':'照上面的示範做，抓到後會自動到下一步';
     S.insertAdjacentHTML('beforeend',`<div class="nav"><button id="b-back">← 上一步</button><span class="mid">${mid}</span><button id="b-next"${can?'':' disabled'}>${can?'下一步 →':'自動前往下一步'}</button></div>`);
     $('b-back').onclick=back;
     if(can)$('b-next').onclick=()=>go(4);
   }
+}
+
+/* ── 第 8 步：外觀與按鍵（core/layout-kit.js）── */
+function lkAxes(){ return {...st.axes,_throttleBottom:st.throttleType==='bottom'}; }
+function lkEnsure(gp){
+  if(!st.look){ st.look=makeLook(templateFor(gp)); }
+  bindSticks(st.look,lkAxes());
+  if(!st.lkDet)st.lkDet=new Detector();
+}
+function lkDraw(){ const svg=$('lk-svg'); if(!svg)return; svg.innerHTML=lookSvg(st.look,{sel:new Set(st.lkSel!=null?[st.lkSel]:[])}); lkList(); lkCheck(); }
+function lkList(){ const el=$('lk-list'); if(!el)return;
+  el.innerHTML=st.look.parts.filter(p=>p.type!=='stick').map(p=>`<button data-lkp="${p.id}" class="${p.id===st.lkSel?'on':''}">${p.type==='sw'?'🎚':'🔘'} ${esc(p.name||(p.type==='sw'?'撥桿':'按鈕'))}：${esc(lkFnTxt(p)||'不指派')}</button>`).join('');
+  el.querySelectorAll('[data-lkp]').forEach(b=>b.onclick=()=>{ st.lkSel=+b.dataset.lkp; lkDraw(); lkProp(); }); }
+const lkFnTxt=p=>p.flyFn&&p.flyFn!==p.fn?`選單 ${p.fn?FN_TEXT[p.fn]:'—'}／飛行 ${FN_TEXT[p.flyFn]}`:(p.fn?FN_TEXT[p.fn]:'');
+function lkCheck(){ const m=$('lk-msg'); if(!m)return; const fns=new Set(st.look.parts.map(p=>p.fn).filter(Boolean)), miss=['confirm','back'].filter(f=>!fns.has(f));
+  const flyBack=st.look.parts.some(p=>(p.flyFn||p.fn)==='back');
+  m.innerHTML=miss.length?`<span class="warn">還需要指派：${miss.map(f=>FN_TEXT[f]).join('、')}（選單要用）</span>`:(flyBack?'<span class="ok">✓ 確認、返回都有了</span>':'<span class="warn">飛行中沒有「暫停」：建議把一個開關的飛行用途設成「返回／暫停」</span>');
+  const d=$('lk-done'); if(d)d.disabled=!!miss.length; }
+function lkProp(){
+  const P=$('lk-prop'); if(!P)return; const p=st.look.parts.find(q=>q.id===st.lkSel);
+  if(!p||p.type==='stick'){ P.innerHTML='<b>點圖上的零件</b><p class="sub">或直接按那顆按鈕、撥那支撥桿，會自動選起來。</p><p class="sub">拖曳零件＝移到跟實體一樣的位置（只改圖，不影響操作）。</p>'; return; }
+  const opt=(v)=>['',...FN_ORDER].map(f=>`<option value="${f}" ${f===(v||'')?'selected':''}>${f?FN_TEXT[f]:'不指派（用鍵盤）'}</option>`).join('');
+  const dual=!!(p.flyFn&&p.flyFn!==p.fn)||p._dual;
+  P.innerHTML=`<b>${p.type==='sw'?'🎚 撥桿':'🔘 按鈕'}</b> <span class="sub">${bindTag(p)}</span>
+    ${p.type==='sw'?'<p class="sub" id="lk-kind"></p>':''}
+    <p class="sub" style="margin:6px 0 2px">名稱</p><input type="text" id="lk-name" maxlength="12" value="${esc(p.name||'')}" placeholder="${p.type==='sw'?'例：左外撥桿、SA':'例：中央鍵、C1'}" style="width:100%">
+    <p class="sub" style="margin:8px 0 2px">${dual?'選單裡的功能':'功能'}</p><select id="lk-fn" style="width:100%;font:inherit;padding:6px;border-radius:8px;background:#0e2140;color:#F2F6FB;border:1px solid #35507A">${opt(p.fn)}</select>
+    <label class="sub" style="display:block;margin-top:6px"><input type="checkbox" id="lk-dual" ${dual?'checked':''}> 進階：選單和飛行用途不同</label>
+    ${dual?`<p class="sub" style="margin:4px 0 2px">飛行中的功能</p><select id="lk-fly" style="width:100%;font:inherit;padding:6px;border-radius:8px;background:#0e2140;color:#F2F6FB;border:1px solid #35507A">${opt(p.flyFn)}</select>`:''}
+    ${p.type==='sw'?'<div class="row" style="margin-top:6px"><button id="lk-inv">「開」的方向反過來</button></div>':''}
+    ${p.type==='btn'?`<p class="sub" style="margin:8px 0 2px">按鈕上的字</p><div class="row" style="gap:4px">${['xbox','ps','rc'].flatMap(g=>LABEL_SETS[g].items.slice(0,4).map((it,i)=>`<button data-lb="${g}:${i}" style="padding:3px 7px;${it[1]?`background:${it[1]};color:${it[2]};`:''}">${esc(it[0])}</button>`)).join('')}<button data-lb="">無</button></div>`:''}
+    ${p.dup&&(p.dup.a.length||p.dup.b.length)?`<p class="sub warn">同時會動：${[...p.dup.a.map(i=>'軸 '+i),...p.dup.b.map(i=>'鈕 '+i)].join('、')}（同一個開關重複回報，已自動忽略）</p>`:''}
+    <div class="row" style="margin-top:8px"><button class="danger" id="lk-del">從圖上刪掉</button></div>`;
+  $('lk-name').oninput=e=>{ p.name=e.target.value; lkDraw(); };
+  $('lk-fn').onchange=e=>{ p._autoFn=false; p.fn=e.target.value||null; if(!p._dual&&!(p.flyFn&&p.flyFn!==p.fn))p.flyFn=null; lkDraw(); lkProp(); };
+  $('lk-dual').onchange=e=>{ p._dual=e.target.checked; if(!p._dual)p.flyFn=null; else if(!p.flyFn)p.flyFn=p.fn; lkDraw(); lkProp(); };
+  if($('lk-fly'))$('lk-fly').onchange=e=>{ p.flyFn=e.target.value||null; lkDraw(); lkProp(); };
+  if($('lk-inv'))$('lk-inv').onclick=()=>{ p.bind.on=-(p.bind.on||1); lkDraw(); };
+  P.querySelectorAll('[data-lb]').forEach(b=>b.onclick=()=>{ if(!b.dataset.lb){ p.label=null; } else { const [g,i]=b.dataset.lb.split(':'), it=LABEL_SETS[g].items[+i]; p.label={kind:g,text:it[0],bg:it[1]||null,ink:it[2]||null}; } lkDraw(); });
+  $('lk-del').onclick=()=>{ st.look.parts=st.look.parts.filter(q=>q!==p); st.lkSel=null; st.lkDet=new Detector(); lkDraw(); lkProp(); };
+}
+function lkBindCanvas(){
+  const svg=$('lk-svg'); let drag=null;
+  const pt=e=>{ const q=svg.createSVGPoint(); q.x=e.clientX; q.y=e.clientY; return q.matrixTransform(svg.getScreenCTM().inverse()); };
+  svg.addEventListener('pointerdown',e=>{ const g=e.target.closest('[data-id]'); if(!g){ st.lkSel=null; lkDraw(); lkProp(); return; }
+    const p=st.look.parts.find(q=>q.id===+g.dataset.id); if(!p)return; const q=pt(e);
+    if(st.lkSel!==p.id){ st.lkSel=p.id; lkDraw(); lkProp(); }
+    drag={p,dx:p.x-q.x,dy:p.y-q.y}; try{ svg.setPointerCapture(e.pointerId); }catch{} });
+  svg.addEventListener('pointermove',e=>{ if(!drag)return; const q=pt(e);
+    drag.p.x=Math.max(20,Math.min(880,Math.round((q.x+drag.dx)/10)*10)); drag.p.y=Math.max(20,Math.min(580,Math.round((q.y+drag.dy)/10)*10));
+    const g=svg.querySelector(`[data-id="${drag.p.id}"]`); if(g)g.setAttribute('transform',`translate(${drag.p.x},${drag.p.y})`); });
+  const end=()=>{ drag=null; }; svg.addEventListener('pointerup',end); svg.addEventListener('pointercancel',end);
+}
+function lkFinish(){
+  const r=lookToButtons(st.look);
+  st.buttons=r.buttons; st.axBtns=r.axBtns; st.fly=r.fly||null; st.defaultsDone=true;
+  // 名稱也給按鍵提示用（關卡裡寫「SA 檔位」而不是「撥桿5 檔位」）
+  st.labels={}; for(const p of st.look.parts){ if(!p.name||!p.bind)continue; if(p.bind.b!=null)st.labels['b'+p.bind.b]=p.name; else if(p.bind.a!=null&&p.type!=='stick')st.labels['a'+p.bind.a]=p.name; }
+  st.shape=st.look.shape==='pad'?'pad-asym':'rc';
+  finishDetect();
 }
 function go(n){ st.step=n; st.thr0=null; st.thrDown=null; st.holdT=0; st.cand=null; st.base=null; st.pendSw=null; st.sampling=null; render(); }
 
@@ -504,6 +574,7 @@ function finishDetect(){
     buttons,axBtns:st.axBtns.slice(),deadzone:+Math.max(0.08,Math.min(0.2,st.noise*3+0.03)).toFixed(3),expo:0,
     author:'',   // 2026-11-23：不再自動帶學生姓名（會送到中心＝個資）；上傳時由「學校／老師」欄填
     created:new Date().toISOString().slice(0,10),browser:env.browser,os:env.os,status:'local'};
+  if(st.look){ st.profile.look=JSON.parse(JSON.stringify(st.look,(k,v)=>k.startsWith('_')?undefined:v)); if(st.fly)st.profile.fly=st.fly; }
   // 先當「草稿」試用（只在記憶體），下一步看得到套用後的結果；按下「儲存」才真的寫入，
   // 所以重跑精靈做到一半放棄或按「重做」，原本的設定都不會被動到。
   st.calDraft={};
@@ -563,35 +634,16 @@ function tick(dt){
     st.holdT+=dt; if(h)h.textContent='抓到了，停住…';
     if(st.holdT>=HOLD){ const ext=Math.max(Math.abs(st.peak),0.5), r=st.rest[best];
       st.axes[name]={i:best,inv:bd<0,rest:r,min:r-ext,max:r+ext}; st.used.add(best); st.peak=0;
-      if(s===6){ if(st.keepButtons){ st.keepButtons=false; finishDetect(); } else { st.btnStep=0; go(7); } } else go(s+1); }
+      if(s===6){ if(st.keepButtons){ st.keepButtons=false; finishDetect(); } else { st.btnStep=0; st.lkDet=null; go(7); } } else go(s+1); }
   }else if(s===7){
-    // 等使用者先放開（避免上一步的動作被當成按鍵），再抓新的按鈕或撥桿
-    if(!st.base){ st.base={axes:[...gp.axes],armed:false}; }
-    const pressed=gp.buttons.map(b=>b.pressed);
-    if(!st.base.armed){ if(!pressed.some(Boolean)){ st.base.armed=true; st.base.axes=[...gp.axes]; } return; }
-    const [fn,,,kind]=BTN_STEPS[st.btnStep];
-    // 可以共用同一顆的情況：選單用的鍵（確認、返回）和飛行用的鍵不會同時生效，所以能共用（例如 B＝返回＋噴藥）。
-    // 兩個飛行中的功能、或確認和返回彼此，不能共用同一顆。
-    const grp=f=>MENU_FNS.includes(f)?'menu':'flight';
-    const usedBtn=new Set(Object.entries(st.buttons).filter(([f])=>grp(f)===grp(fn)).map(([,b])=>b));
-    const bi=pressed.findIndex((v,i)=>v&&!usedBtn.has(i));
-    if(bi>=0){ st.buttons[fn]=bi; nextBtn(); return; }
-    const ai=gp.axes.findIndex((v,i)=>!st.used.has(i)&&!st.axBtns.some(a=>a.ax===i)&&Math.abs(v-st.base.axes[i])>0.6);
-    // 撥桿：先記下是哪一支，等它停穩 0.3 秒再記位置（撥到一半就記，會記到中途的值）
-    if(st.pendSw){
-      const ps=st.pendSw, v=gp.axes[ps.ai];
-      if(Math.abs(v-ps.last)<0.03)ps.t+=dt; else{ ps.t=0; ps.last=v; }
-      if(ps.t>=0.3){
-        const b0=st.base.axes[ps.ai];
-        if(Math.abs(v-b0)<0.4){ st.pendSw=null; return; }          // 又撥回去了＝不算
-        // 按住類、檔位：記下「開」在哪一邊，之後看撥桿位置；其餘：撥任何一下算按一次
-        if(kind==='press') st.axBtns.push({ax:ps.ai,type:'toggle',fn});
-        else st.axBtns.push({ax:ps.ai,type:'hold',fn,on:v>b0?1:-1,mid:+((v+b0)/2).toFixed(3)});
-        st.pendSw=null; nextBtn();
-      }
-      return;
-    }
-    if(ai>=0) st.pendSw={ai,t:0,last:gp.axes[ai]};
+    if(!st.look||!st.lkDet)return;
+    const r=st.lkDet.tick(gp,st.look,dt,{stickAxes:st.used,freeSpot:t=>freeSpotFor(st.look,t)});
+    // 自動建議的功能：撥桿種類判斷出來（停過 3 段）後再建議一次（還沒被老師改過才換）
+    for(const p of st.look.parts){ if(p.type==='sw'&&p._autoFn&&(p.swPos||[]).length!==p._autoN){ p._autoN=(p.swPos||[]).length; const f=suggestFn({...p,fn:null},st.look.parts.includes(p)?{parts:st.look.parts.filter(q=>q!==p)}:st.look); if(f&&f!==p.fn){ p.fn=f; lkDraw(); if(st.lkSel===p.id)lkProp(); } } }
+    if(r.added){ r.added._auto=true; r.added._autoFn=true; r.added._autoN=(r.added.swPos||[]).length; r.added.fn=suggestFn(r.added,st.look); st.lkSel=r.added.id; lkDraw(); lkProp(); lkList(); }
+    else if(r.hit!=null&&r.hit!==st.lkSel){ st.lkSel=r.hit; lkDraw(); lkProp(); }
+    const svg=$('lk-svg'); if(svg)liveLook(svg,st.look,gp);
+    if(st.lkSel!=null&&$('lk-kind')){ const p=st.look.parts.find(q=>q.id===st.lkSel); if(p&&p.type==='sw'){ const t=swKind(p); $('lk-kind').textContent=t?t+' 撥桿（停過 '+p.swPos.join('／')+'）':'撥桿：每一段都撥過、停一下，就會知道是 2 段還是 3 段'; } }
   }else if(s===8&&input){
     input.update(dt);
     const cfg=gpCfgRead(gp), ax=n=>input.gpAxis(gp,n,cfg);
