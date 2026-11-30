@@ -122,9 +122,12 @@ function m_expgk(o){
   const tail=new THREE.Mesh(new THREE.SphereGeometry(BR*.15,6,4),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:2.5}));
   tail.position.z=BR*.62; g.add(tail);
   g.add(new THREE.PointLight(color,1.2,1.5));
+  orbRotors(g,BR*.57,BR*.32,0xffd0d8);
   return g;
 }
 
+/* 2026-11-30 線框光球（懸停、追蹤、穿環、守門挑戰）原本沒有槳：在 X 機架末端補四支小旋翼，起槳後跟著轉（theme.js spinAll） */
+function orbRotors(g,L,r,col){ for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){ const ro=rotor(r,0x2b2f36,col); ro.position.set(sx*L,r*.25,sz*L); g.add(ro); } }
 /* ── 任務系 ─────────────────────────────────────────────── */
 function m_hover(o){
   const C=o.color??0x00ccaa;
@@ -138,6 +141,7 @@ function m_hover(o){
   const nose=new THREE.Mesh(new THREE.ConeGeometry(.05,.10,4),new THREE.MeshBasicMaterial({color:C,transparent:true,opacity:.9}));
   nose.rotation.x=-Math.PI/2; nose.position.z=-.44; g.add(nose);
   g.add(new THREE.PointLight(C,1.5,2.0));
+  orbRotors(g,.283,.12,0xcfefff);
   return g;
 }
 
@@ -151,6 +155,7 @@ function m_chaseai(o){
   const armM=new THREE.MeshStandardMaterial({color:0x3d0030,metalness:.7});
   [Math.PI/4,-Math.PI/4].forEach(ry=>{const a=new THREE.Mesh(new THREE.CylinderGeometry(.013,.013,.75,4),armM);a.rotation.set(0,ry,Math.PI/2);g.add(a);});
   g.add(new THREE.PointLight(C,1.5,2.5));
+  orbRotors(g,.265,.11,0xffd0ea);
   return g;
 }
 
@@ -166,6 +171,7 @@ function m_infinite(){
   a2.rotation.set(0,-Math.PI/4,Math.PI/2); g.add(a2);
   const nose=new THREE.Mesh(new THREE.ConeGeometry(0.08,0.2,4),new THREE.MeshBasicMaterial({color:0xfacc15}));
   nose.rotation.x=-Math.PI/2; nose.position.set(0,0,-0.3); g.add(nose);
+  orbRotors(g,.265,.12,0xd0ffff);
   return g;
 }
 
@@ -521,6 +527,8 @@ export function buildDroneStyle(code,opts={}){
   // （core/physics.js、core/systems/soccer.js 的 BR 等）完全不受影響。
   const scale=(opts.scale!=null)?opts.scale:droneVisualScaleGet();
   if(scale && scale!==1) g.scale.setScalar(scale);
+  // 2026-11-30 線框光球停在地上時原本一半陷進地板（裡面的槳看不到）→ 跟球機一樣交給 theme.js 自動貼地
+  if(['trainer-orb','chase-ai','infinite-neon','exp-gk-red'].includes(code))registerCage(g);
   return regRotors(g);
 }
 
