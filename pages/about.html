@@ -47,13 +47,13 @@
     <div id="vid-embed" style="position:relative;width:100%;padding-top:56.25%;display:none;border-radius:8px;overflow:hidden;margin-bottom:10px"></div>
     <p style="margin:0">播放清單：<a href="https://www.youtube.com/playlist?list=PLJGFFnU-UzKA" target="_blank" rel="noopener">YouTube「無人機模擬器」</a>（6 支，每支 30～60 秒）</p>
     <ol style="margin:4px 0;padding-left:22px;font-size:13px;line-height:1.8">
-      <li>首頁導覽</li><li>起槳（手把版）</li><li>起槳（遙控器版）</li><li>對戰怎麼開</li><li>職業線預告</li><li>課堂帶法（老師）</li>
+      <li><a href="https://youtu.be/E6V8NGAZJpY" target="_blank" rel="noopener">首頁導覽</a></li><li><a href="https://youtu.be/03noCt_NNVw" target="_blank" rel="noopener">起槳（手把版）</a></li><li><a href="https://youtu.be/AxVRfMg31uE" target="_blank" rel="noopener">起槳（遙控器版）</a></li><li><a href="https://youtu.be/jV2RsFJ92j0" target="_blank" rel="noopener">對戰怎麼開</a></li><li><a href="https://youtu.be/-sBvOzGfFGU" target="_blank" rel="noopener">職業線預告</a></li><li><a href="https://youtu.be/jr7JnYe5RZI" target="_blank" rel="noopener">課堂帶法（老師）</a></li>
     </ol>
     <p class="sub" id="vid-off" style="margin:0;display:none">目前沒有網路（或是離線版），影片要連上網路才能看。</p>
   </div>
   <script>(function(){ var on=/^https?:/.test(location.protocol)&&navigator.onLine!==false, box=document.getElementById('vid-embed');
     if(!on){ document.getElementById('vid-off').style.display='block'; return; }
-    var f=document.createElement('iframe'); f.src='https://www.youtube-nocookie.com/embed/videoseries?list=PLJGFFnU-UzKA'; f.title='newdrone 介紹影片';
+    var f=document.createElement('iframe'); f.src='https://www.youtube-nocookie.com/embed/E6V8NGAZJpY?playlist=03noCt_NNVw,AxVRfMg31uE,jV2RsFJ92j0,-sBvOzGfFGU,jr7JnYe5RZI&rel=0';   // 6 支依序播（用單支影片代碼組成，不靠播放清單代碼） f.title='newdrone 介紹影片';
     f.setAttribute('allow','accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'); f.allowFullscreen=true;
     f.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0'; box.appendChild(f); box.style.display='block'; })();</script>
 
