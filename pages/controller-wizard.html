@@ -101,6 +101,13 @@ details.adv .box{background:rgba(11,27,51,.6);}
       <div class="row"><button id="q-wiz">我用的是遙控器／沒見過的搖桿 → 開始設定</button></div></div>
   </div>
 
+  <div class="box" id="arm-box">
+    <h2>🌀 起槳模式</h2>
+    <p class="sub">開（預設）：跟真機一樣，每一局要先起槳才能飛。關：進關卡直接可以飛，起槳鍵和起槳撥桿都不作用，適合體驗營、擺攤。訓練線（t 系列課程）不管開或關都要起槳。設定記在這台裝置。</p>
+    <div class="row" style="align-items:center"><button id="arm-mode" type="button" style="position:relative;overflow:hidden;min-width:300px"><span id="arm-mode-fill" style="position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(255,180,74,.35);pointer-events:none"></span><span id="arm-mode-t" style="position:relative"></span></button>
+      <span class="sub" id="arm-mode-msg">長按 1 秒切換（滑鼠、觸控、鍵盤 Enter、手把確認鍵都可以）</span></div>
+  </div>
+
   <div class="box" id="wiz" style="display:none">
     <div class="steps" id="steps"></div>
     <div id="stage" style="margin-top:12px"></div>
@@ -747,12 +754,32 @@ setTimeout(renderList,800);                 // 等資料夾設定檔讀完再刷
    認得的搖桿（Xbox／PS／Switch 標準手把、內建支援、這台電腦或老師已經設好的）→ 直接顯示「可以飛了」＋即時測試；
    不順手可以按「重新設定」進 9 步精靈。認不得的 → 自動打開精靈。老師功能、已存設定收進「進階」。 */
 import { InputManager, gpCfgRead, camLocked, setCamLock } from '../core/input.js';
+import { armModeOn, setArmMode } from '../core/arming.js';
+/* 2026-12-01 起槳模式開關：長按 1 秒才切換（避免學生隨手改）；手把＝選取框停在按鈕上、按住確認鍵 */
+{ const btn=document.getElementById('arm-mode'), fill=document.getElementById('arm-mode-fill'), txt=document.getElementById('arm-mode-t'), msg=document.getElementById('arm-mode-msg');
+  const HOLD=1000; let t0=0, src=null, done=false;
+  const paint=()=>{ txt.textContent=armModeOn()?'起槳模式：✅ 開（擬真）':'起槳模式：⏹ 關（直接飛）'; };
+  const start=k=>{ if(src)return; src=k; t0=performance.now(); done=false; };
+  const stop=k=>{ if(src!==k)return; if(!done&&performance.now()-t0<HOLD)msg.textContent='要長按 1 秒才會切換'; src=null; fill.style.width='0'; };
+  btn.addEventListener('pointerdown',e=>{ btn.setPointerCapture?.(e.pointerId); start('p'); });
+  for(const ev of ['pointerup','pointercancel','pointerleave'])btn.addEventListener(ev,()=>stop('p'));
+  btn.addEventListener('keydown',e=>{ if((e.key==='Enter'||e.key===' ')&&!e.repeat){ e.preventDefault(); start('k'); } });
+  btn.addEventListener('keyup',e=>{ if(e.key==='Enter'||e.key===' ')stop('k'); });
+  btn.addEventListener('click',e=>e.preventDefault());
+  btn.addEventListener('contextmenu',e=>e.preventDefault());
+  const loop=()=>{ let gpHeld=false;
+    if(btn.classList.contains('gpnav-focus')){ try{ for(const g of navigator.getGamepads?.()||[]) if(g&&g.buttons[0]?.pressed)gpHeld=true; }catch{} }
+    if(gpHeld)start('g'); else stop('g');
+    if(src&&!done){ const k=Math.min(1,(performance.now()-t0)/HOLD); fill.style.width=(k*100)+'%';
+      if(k>=1){ done=true; setArmMode(!armModeOn()); paint(); fill.style.width='0'; msg.textContent=armModeOn()?'✓ 已開啟：每一局要先起槳':'✓ 已關閉：進關卡直接可以飛'; } }
+    requestAnimationFrame(loop); };
+  paint(); requestAnimationFrame(loop); }
 import { profileFor, profileSource } from '../core/controller-profiles.js';
 import { buildDiagram as qDiagram, shapeFor as qShape } from '../core/controller-diagram.js';   // 2026-11-29 快速區改用新的手把／遙控器示意圖（跟按鍵圖同一張）
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // 進階區：按鍵對照圖、已存設定、老師功能收起來
-(()=>{ const boxes=[...document.querySelectorAll('.wrap > .box')].filter(b=>b.id!=='quick'&&b.id!=='wiz');
+(()=>{ const boxes=[...document.querySelectorAll('.wrap > .box')].filter(b=>b.id!=='quick'&&b.id!=='wiz'&&b.id!=='arm-box');
   if(!boxes.length)return; const d=document.createElement('details'); d.className='adv';
   d.innerHTML='<summary>⚙ 進階：按鍵對照圖、這台電腦已存的設定、老師功能</summary>';
   boxes[0].before(d); boxes.forEach(b=>d.appendChild(b)); })();

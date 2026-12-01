@@ -462,7 +462,7 @@ export class InputManager{
         btnEdge:(idx)=>this.gpBtnEdge(gp,idx),
         fnEdge:(name)=>this.gpFnEdge(gp,name,cfg) };
       const sw=handSwapFor(cfg)||(!cfg&&getHand()==='1'); globalThis.__ndHandSwap=sw;   // hud 提示列依此改字
-      return armHub.filter('g'+gp.index,'手把'+(gp.index+1),handSwapFor(cfg)?_swapTP(o):o,gp,cfg);
+      return armHub.filter('p'+n,'P'+(n+1),handSwapFor(cfg)?_swapTP(o):o,gp,cfg);   // 2026-12-01 起槳改版：單人 API 一個玩家一席（不分裝置）
     }
     if(n===0){
       const src=this.touch.active()&&!this.keyboard.active()?this.touch:this.keyboard;
@@ -471,8 +471,8 @@ export class InputManager{
         throttle:a.throttle, yaw:a.yaw, pitch:a.pitch, roll:a.roll,
         btn:()=>false, btnEdge:()=>false };
       const kl=this._kbLayout;
-      return src===this.touch?armHub.filter('t0','觸控',getHand()==='1'?_swapTP(o):o)   // 日本手：觸控左桿上下＝前後、右桿上下＝油門
-        :armHub.filter('k'+kl,'鍵盤'+(kl==='KB2'?2:1),o,null,null,kl==='KB2'?'KeyO':'KeyE');
+      return src===this.touch?armHub.filter('p0','P1',getHand()==='1'?_swapTP(o):o)   // 日本手：觸控左桿上下＝前後、右桿上下＝油門
+        :armHub.filter('p0','P1',o,null,null,kl==='KB2'?'KeyO':'KeyE');
     }
     return { device:'none', throttle:0,yaw:0,pitch:0,roll:0, btn:()=>false, btnEdge:()=>false };
   }
