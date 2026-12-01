@@ -24,7 +24,12 @@
     padding:10px 26px;border-radius:12px;background:rgba(6,14,24,.86);border:2px solid #fff;color:#fff;text-align:center;
     font:700 26px/1.3 "Noto Sans TC","Microsoft JhengHei",sans-serif}
   #res small{display:block;font-size:15px;font-weight:500;color:#cfe3f7}
-  @media (max-width:700px){ #aim-panel{top:auto;bottom:150px;width:150px} #aim-panel canvas{width:130px;height:130px} }
+  /* 2026-12-01 老師：九宮格模式手機會跑掉——兩張圖疊起來比手機畫面高（橫拿超出下緣、直拿蓋到觸控搖桿）。
+     手機：面板縮小、說明字拿掉；九宮格模式只留九宮格（落點分布結算畫面還看得到） */
+  @media (max-width:700px),(max-height:500px){ #aim-panel{width:auto;padding:6px} #aim-panel .s{display:none}
+    #aim-panel .h{font-size:12px} #aim-panel.grid>.h:first-child,#aim-panel.grid>#aim-cv{display:none} #aim-panel.grid #grid-box .h{margin-top:0!important} }
+  @media (max-width:700px){ #aim-panel{top:34vh;right:6px} #aim-panel canvas{width:112px;height:112px} #grid-cv{height:133px!important} }
+  @media (max-height:500px) and (min-width:701px){ #aim-panel{top:60px;right:8px} #aim-panel canvas{width:120px;height:120px} #grid-cv{height:143px!important} }
 </style>
 </head>
 <body>
@@ -178,7 +183,7 @@ function drawPanel(){
   for(const t of log){ if(t.x==null)continue;
     g2.fillStyle='#'+t.c.toString(16).padStart(6,'0'); g2.beginPath(); g2.arc(cx-t.x*S,cy-(t.y-F.GY)*S,4,0,Math.PI*2); g2.fill(); }
   const st=stats();
-  document.getElementById('grid-box').style.display=mode==='grid'?'block':'none'; if(mode==='grid')drawGrid();
+  document.getElementById('grid-box').style.display=mode==='grid'?'block':'none'; document.getElementById('aim-panel').classList.toggle('grid',mode==='grid'); if(mode==='grid')drawGrid();
   document.getElementById('aim-st').innerHTML=st.n?`命中 <b>${st.hits}</b>／${st.n}　平均離中心 <b>${st.avg}</b> cm<br>${st.bias||'沒有明顯偏向 👍'}`:'穿過或撞到環之後，落點會出現在這裡';
 }
 function stats(){

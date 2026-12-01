@@ -60,7 +60,7 @@ class Seat{
   _toggleWant(air){ if(!this.armed)return true; if(air){ this._warn('空中不能用按鍵停槳，先降落'); return null; } return false; }
   tick(dt,p,gp,cfg,kbCode){
     const input=this.hub.input, air=this.airborne();
-    const m=this.m=gp?(cfg?.axBtns?.find(b=>b.fn==='arm')?'switch':isRC(gp,cfg)?'rc':'pad'):(p.device==='touch'?'touch':'kb');
+    const m=this.m=gp?(cfg?.axBtns?.find(b=>b.fn==='arm')?'switch':isRC(gp,cfg)?'rc':'pad'):(p.device==='touch'||(this.hub._coarse&&performance.now()-this.hub._kbT>8000)?'touch':'kb');   // 手機平板沒按過實體鍵盤＝講觸控的方法
     const dev=gp?'g'+gp.index:p.device;
     if(this._dev!==dev){ if(this._dev!=null){ this._swPrev=null; this._g=0; this._gLock=false; this._relLock=false; } this._dev=dev; }   // 2026-12-01：同一席換裝置（鍵盤↔觸控↔手把），各裝置自己的暫存歸零
     this.kbCode=kbCode||(this.key[0]==='p'?(this.key==='p0'?'KeyE':'KeyO'):null); this._pad=gp?gp.index:null; this._gpRef=gp; this._cfg=cfg;
@@ -127,7 +127,8 @@ export const armHub={
     if(!this.on||this._built)return;
     this._built=true; this._build();
     import('three').then(m=>{ THREE=m; }).catch(()=>{});
-    addEventListener('keydown',e=>{ if(e.repeat)return; for(const s of this.seats.values()){
+    this._coarse=(()=>{ try{ return matchMedia('(pointer:coarse)').matches; }catch{ return false; } })(); this._kbT=-1e9;
+    addEventListener('keydown',e=>{ this._kbT=performance.now(); if(e.repeat)return; for(const s of this.seats.values()){
       // 單人（p 席）：不管現在用哪個裝置，鍵盤 E 都能起槳（2026-12-01：接著手把時按 E 原本沒反應）
       if(s.key[0]==='p'?(e.code===s.kbCode||(s.key==='p0'&&e.code==='KeyE')):(s.kbCode===e.code&&s.m==='kb'))s._kb=true; } });
     globalThis.__ndArmWait=()=>this.waiting();
@@ -168,7 +169,9 @@ export const armHub={
       background:rgba(8,16,30,.88);color:#fff;font:600 15px system-ui,"Microsoft JhengHei",sans-serif;padding:10px 14px 12px;border-radius:14px;border:2px solid #ffb44a;width:min(330px,calc(100vw - 24px));box-sizing:border-box}
       #nd-arm h3{margin:0 0 4px;font-size:19px;color:#ffd27a}#nd-arm .d{font-size:16px}#nd-arm .s{font-size:13px;color:#cdd6e4;font-weight:500;margin-top:5px;line-height:1.45}
       #nd-arm svg{display:block;margin:6px auto 2px}#nd-arm-diag{width:100%;margin:4px auto 0}#nd-arm.small #nd-arm-diag{display:none}#nd-arm .seats{margin-top:6px;font-size:15px;display:flex;flex-direction:column;gap:3px}
-      #nd-arm.small{padding:7px 12px;font-size:14px;border-width:1px}
+      #nd-arm.small{padding:7px 12px;font-size:14px;border-width:1px;width:auto;max-width:min(270px,calc(100vw - 24px))}
+      @media (max-width:700px){#nd-arm{top:30vh;left:8px}#nd-arm-row,#nd-arm-off{bottom:auto!important;top:124px!important;right:auto!important;left:8px}}
+      @media (max-height:500px) and (min-width:701px){#nd-arm-row,#nd-arm-off{bottom:auto!important;top:16px!important;right:66px!important}}
       #nd-arm.small h3{font-size:15px;margin:0}#nd-arm.small svg,#nd-arm.small .s{display:none}#nd-arm.small .d{font-size:14px}
       #nd-arm .bt{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
       #nd-arm .bt button{pointer-events:auto;font:700 14px system-ui,"Microsoft JhengHei",sans-serif;padding:6px 12px;border-radius:999px;cursor:pointer}
@@ -205,7 +208,7 @@ export const armHub={
     this._hum(act);
     const wait=act.filter(s=>!s.armedOnce);
     if(!wait.length||modal){ this._el.style.display='none'; this._key=null; return; }
-    const big=count()<BIG_N||this.many, s=wait[0], m=s.m, gest=act.some(x=>x.gesturing);
+    const phone=innerWidth<700||innerHeight<500, big=(count()<BIG_N||this.many)&&!(phone&&!this.many), s=wait[0], m=s.m, gest=act.some(x=>x.gesturing);
     const key=[big,m,gest,s._yFree,s.kbCode,act.map(x=>x.label+(x.armed?1:0)).join('')].join('|');
     this._el.style.display='block';
     if(this._key===key){ const b=this._el.querySelector('.bar i'); if(b)b.style.width=Math.round(Math.max(...act.map(x=>x._spin))*100)+'%';
