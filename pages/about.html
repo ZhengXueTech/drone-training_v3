@@ -41,6 +41,22 @@
     © 2026 何政學。保留本授權條款未明示授予的權利。</p>
   </div>
 
+  <h2>介紹影片</h2>
+  <!-- 2026-12-01 老師上傳的 YouTube 播放清單（不公開）。沒有網路或用離線版（file://）時不嵌入，只顯示連結與清單 -->
+  <div class="box">
+    <div id="vid-embed" style="position:relative;width:100%;padding-top:56.25%;display:none;border-radius:8px;overflow:hidden;margin-bottom:10px"></div>
+    <p style="margin:0">播放清單：<a href="https://www.youtube.com/playlist?list=PLJGFFnU-UzKA" target="_blank" rel="noopener">YouTube「無人機模擬器」</a>（6 支，每支 30～60 秒）</p>
+    <ol style="margin:4px 0;padding-left:22px;font-size:13px;line-height:1.8">
+      <li>首頁導覽</li><li>起槳（手把版）</li><li>起槳（遙控器版）</li><li>對戰怎麼開</li><li>職業線預告</li><li>課堂帶法（老師）</li>
+    </ol>
+    <p class="sub" id="vid-off" style="margin:0;display:none">目前沒有網路（或是離線版），影片要連上網路才能看。</p>
+  </div>
+  <script>(function(){ var on=/^https?:/.test(location.protocol)&&navigator.onLine!==false, box=document.getElementById('vid-embed');
+    if(!on){ document.getElementById('vid-off').style.display='block'; return; }
+    var f=document.createElement('iframe'); f.src='https://www.youtube-nocookie.com/embed/videoseries?list=PLJGFFnU-UzKA'; f.title='newdrone 介紹影片';
+    f.setAttribute('allow','accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'); f.allowFullscreen=true;
+    f.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0'; box.appendChild(f); box.style.display='block'; })();</script>
+
   <h2>授權條款</h2>
   <p><span class="cc">CC BY-NC-SA 4.0</span></p>
   <p>本作品採用<b>創用 CC「姓名標示─非商業性─相同方式分享」4.0 國際 授權條款</b>釋出。
