@@ -67,14 +67,14 @@ const CSS=`
  border-radius:50%;background:rgba(255,255,255,.25);}
 #nd-vj-l{left:24px}#nd-vj-r{right:24px}
 /* 直拿遙控器佈局 */
-#nd-deck{display:none;position:absolute;left:0;right:0;bottom:0;height:40%;
+#nd-deck{display:none;position:absolute;left:0;right:0;bottom:0;height:var(--nd-deck,40%);
  background:rgba(4,8,14,.92);border-top:1px solid var(--nd-edge);pointer-events:auto;}
 #nd-deck .deck-in{display:flex;height:100%;align-items:center;justify-content:space-between;padding:0 20px;}
 #nd-deck .nd-vj{position:relative;bottom:auto;left:auto;right:auto;opacity:.6;}
 #nd-deck .mid{display:flex;flex-direction:column;gap:10px;}
 #nd-deck button{background:#0e2238;color:var(--nd-cyan);border:1px solid var(--nd-edge);
  border-radius:8px;font-size:13px;padding:8px 12px;font-family:inherit;min-width:56px;min-height:44px;}
-#nd-guide-deck{display:none;position:absolute;left:50%;bottom:calc(40% + 6px);transform:translateX(-50%);
+#nd-guide-deck{display:none;position:absolute;left:50%;bottom:calc(var(--nd-deck,40%) + 6px);transform:translateX(-50%);
  font-size:12px;color:#a7f3d0;background:var(--nd-panel);border:1px solid rgba(74,222,128,.5);
  border-radius:6px;padding:3px 10px;white-space:nowrap;}
 /* ── 平板精簡（600–1023） ── */
@@ -110,7 +110,11 @@ body.nd-portrait #nd-map{top:30px;}
 body.nd-portrait #nd-deck .mid{align-items:center;gap:8px;}
 body.nd-portrait #nd-map{top:46px;}
 body.nd-portrait #nd-guide-deck{left:3vw;right:3vw;transform:none;width:fit-content;max-width:94vw;margin:0 auto;white-space:normal;text-align:center;box-sizing:border-box;}
-body.nd-portrait #hold-wrap,body.nd-portrait #prog-wrap{bottom:calc(40% + 40px);}
+body.nd-portrait #hold-wrap,body.nd-portrait #prog-wrap{bottom:calc(var(--nd-deck,40%) + 40px);}
+/* 2026-12-01 老師（20:9 長手機）：操作區固定 40% 太高，搖桿上下空一大塊、遊戲畫面反而小。
+   操作區最多 300px，多的高度給遊戲畫面；一般比例的手機（40% 本來就 ≤300px）不變。各關卡的 #c{height:60%} 在這裡統一蓋掉 */
+body.nd-portrait{--nd-deck:min(40%,300px);}
+body.nd-portrait #c{height:calc(100% - var(--nd-deck))!important;}
 /* ── 觸控橫拿版面（2026-10-06，規劃書附錄 D.4／F.1；摸底結果見 tests/layout_audit.md）──
    原本小地圖、飛行數據、情境關的專用按鈕都擠在兩支虛擬搖桿的位置上，而且橫拿時沒有暫停鈕。
    只在「觸控裝置＋橫拿」（body.nd-touch）生效，滑鼠鍵盤與手把的畫面完全不變：

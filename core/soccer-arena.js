@@ -290,7 +290,7 @@ const fieldTag=()=>[FIELD_SETUP.preset==='fida'?'FIDA 場地':'',FIELD.GY!==FIEL
 body.nd-arena-hud #nd-mission{display:none!important;}
 #ar-hud{position:fixed;inset:0;pointer-events:none;z-index:19;font-family:'Microsoft JhengHei','Share Tech Mono',sans-serif;display:none;}
 body.nd-arena-hud #ar-hud{display:block;}
-#ar-score{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:flex;align-items:stretch;border-radius:10px;overflow:hidden;box-shadow:0 0 18px rgba(34,211,238,.35);border:1px solid rgba(34,211,238,.6);}
+#ar-score{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:flex;white-space:nowrap;width:max-content;align-items:stretch;border-radius:10px;overflow:hidden;box-shadow:0 0 18px rgba(34,211,238,.35);border:1px solid rgba(34,211,238,.6);}
 #ar-score .tm{padding:4px 14px;font:900 15px 'Arial Black',sans-serif;color:#fff;display:flex;align-items:center;gap:10px;}
 #ar-score .b{background:linear-gradient(90deg,#1d4ed8,#2563eb);} #ar-score .r{background:linear-gradient(90deg,#dc2626,#b91c1c);}
 #ar-score .n{font-size:24px;min-width:22px;text-align:center;}

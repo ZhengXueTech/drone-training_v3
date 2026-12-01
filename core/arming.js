@@ -170,7 +170,7 @@ export const armHub={
       #nd-arm h3{margin:0 0 4px;font-size:19px;color:#ffd27a}#nd-arm .d{font-size:16px}#nd-arm .s{font-size:13px;color:#cdd6e4;font-weight:500;margin-top:5px;line-height:1.45}
       #nd-arm svg{display:block;margin:6px auto 2px}#nd-arm-diag{width:100%;margin:4px auto 0}#nd-arm.small #nd-arm-diag{display:none}#nd-arm .seats{margin-top:6px;font-size:15px;display:flex;flex-direction:column;gap:3px}
       #nd-arm.small{padding:7px 12px;font-size:14px;border-width:1px;width:auto;max-width:min(270px,calc(100vw - 24px))}
-      @media (max-width:700px){#nd-arm{top:30vh;left:8px}#nd-arm-row,#nd-arm-off{bottom:auto!important;top:124px!important;right:auto!important;left:8px}}
+      @media (max-width:700px){#nd-arm{top:30vh;left:8px}#nd-arm.small{max-width:calc(100vw - 185px)}#nd-arm-row,#nd-arm-off{bottom:auto!important;top:124px!important;right:auto!important;left:8px}}
       @media (max-height:500px) and (min-width:701px){#nd-arm-row,#nd-arm-off{bottom:auto!important;top:16px!important;right:66px!important}}
       #nd-arm.small h3{font-size:15px;margin:0}#nd-arm.small svg,#nd-arm.small .s{display:none}#nd-arm.small .d{font-size:14px}
       #nd-arm .bt{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
