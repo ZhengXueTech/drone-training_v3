@@ -22,7 +22,9 @@ import { UI } from './ui.js';
 import { HUD } from './hud.js';
 import { InputManager } from './input.js';
 import { getHand } from './hand.js';
+import { strikerRibbonOn, setStrikerRibbon } from './drone-soccer-cage.js';
 
+globalThis.__ndSoccerArena=true;   // 2026-12-02 讓 drone-styles.js 知道這頁是足球場（前鋒緞帶只在球場出現）
 const KEY='nd.settings.soccerGfx';
 const mmss=t=>{ const n=Math.ceil(Math.max(0,t)); return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`; };
 const LABEL={auto:'自動',high:'高',mid:'中',low:'低',classic:'經典'};
@@ -252,7 +254,10 @@ UI.prototype.showModal=function(args){
         onChange:v=>{ if(+v===FIELD.GY)return; saveFieldSetup({preset:FIELD_SETUP.preset,gy:+v}); location.reload(); }},
       {id:'gfx',label:'🖥️ 畫質',value:gfxSetting(),options:ORDER.map(k=>({v:k,label:k==='auto'?'自動（'+LABEL[gfxLevel('auto')]+'）':LABEL[k]})),
         hint:v=>({auto:'依裝置自動選',high:'發光、觀眾最多，電腦要夠力',mid:'一般電腦',low:'平板、舊電腦、VR',classic:'原本的場地'})[v],
-        onChange:v=>{ try{ localStorage.setItem(KEY,v); }catch{} rebuildArena(); }}];
+        onChange:v=>{ try{ localStorage.setItem(KEY,v); }catch{} rebuildArena(); }},
+      {id:'ribbon',label:'🎗 前鋒緞帶',value:strikerRibbonOn()?'1':'0',options:[{v:'0',label:'關'},{v:'1',label:'開'}],
+        hint:()=>'FAI 規則：主辦單位可以要求前鋒在機底掛緞帶，方便辨認。這裡只是外觀，不影響飛行和得分',
+        onChange:v=>setStrikerRibbon(v==='1')}];
     let html=args.html||'';
     if(FIELD_SETUP.preset==='fida')html=`<div style="border:2px solid #f97316;background:rgba(249,115,22,.15);border-radius:10px;padding:8px 12px;margin-bottom:8px;color:#fed7aa;line-height:1.6;font-size:13px">
         ⚠ <b>目前是 FIDA Class 20 場地</b>（FIDA 國際無人機足球協會聯合會 2023 規則）：<b>8×4×3 公尺</b>、球門<b>離底線 1.5 公尺</b>、球門內徑 <b>30 cm</b>／外徑 50 cm、中心高 1.8～2.2 公尺。<br>

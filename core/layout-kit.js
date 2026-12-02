@@ -35,14 +35,15 @@ export const SIZE={stick:[66,66],btn:[22,22],sw:[14,44]};
 
 /* ── 範本 ── */
 const P=(type,x,y,o={})=>({type,x,y,name:'',...o});
-const STD_BTNS=(L,K)=>[   // 標準手把：A B X Y、LB RB LT RT、⧉ ≡、十字鍵（編號＝位置）
+const STD_BTNS=(L,K,dx=360,dy=390)=>[   // dx,dy＝十字鍵中心（Xbox 在左下；PS 在左上，左桿在它下面）
+    // 標準手把：A B X Y、LB RB LT RT、⧉ ≡、十字鍵（編號＝位置）
   P('btn',650,330,{name:L[0],label:{kind:K,...lbl(K,0)},bind:{b:0},fn:'confirm'}),P('btn',696,286,{name:L[1],label:{kind:K,...lbl(K,1)},bind:{b:1},fn:'back'}),
-  P('btn',604,286,{name:L[2],label:{kind:K,...lbl(K,2)},bind:{b:2}}),P('btn',650,242,{name:L[3],label:{kind:K,...lbl(K,3)},bind:{b:3},fn:'arm'}),
+  P('btn',604,286,{name:L[2],label:{kind:K,...lbl(K,K==='ps'?3:2)},bind:{b:2}}),P('btn',650,242,{name:L[3],label:{kind:K,...lbl(K,K==='ps'?2:3)},bind:{b:3},fn:'arm'}),   // PS 字卡順序是 ✕○△□，按鈕 2＝□、3＝△
   P('btn',250,150,{name:L[4],label:{kind:'text',text:L[4]},bind:{b:4},fn:'action'}),P('btn',650,150,{name:L[5],label:{kind:'text',text:L[5]},bind:{b:5},fn:'selfLevel'}),
   P('btn',200,120,{name:L[6],label:{kind:'text',text:L[6]},bind:{b:6},fn:'mode'}),P('btn',700,120,{name:L[7],label:{kind:'text',text:L[7]},bind:{b:7},fn:'gear'}),
   P('btn',400,262,{name:L[8],label:{kind:'text',text:'⧉'},bind:{b:8},fn:'pilotCycle'}),P('btn',500,262,{name:L[9],label:{kind:'text',text:'≡'},bind:{b:9},fn:'camCycle'}),
-  P('btn',360,350,{name:'十字↑',label:{kind:'text',text:'↑'},bind:{b:12}}),P('btn',360,430,{name:'十字↓',label:{kind:'text',text:'↓'},bind:{b:13},fn:'crouch'}),
-  P('btn',320,390,{name:'十字←',label:{kind:'text',text:'←'},bind:{b:14}}),P('btn',400,390,{name:'十字→',label:{kind:'text',text:'→'},bind:{b:15}})];
+  P('btn',dx,dy-40,{name:'十字↑',label:{kind:'text',text:'↑'},bind:{b:12}}),P('btn',dx,dy+40,{name:'十字↓',label:{kind:'text',text:'↓'},bind:{b:13},fn:'crouch'}),
+  P('btn',dx-40,dy,{name:'十字←',label:{kind:'text',text:'←'},bind:{b:14}}),P('btn',dx+40,dy,{name:'十字→',label:{kind:'text',text:'→'},bind:{b:15}})];
 function lbl(K,i){ const it=LABEL_SETS[K].items[i]; return {text:it[0],bg:it[1]||null,ink:it[2]||null}; }
 export const TEMPLATES={
   s8:{name:'STARTRC S8',shape:'rc',test:id=>/startrc/i.test(id),parts:[
@@ -53,7 +54,7 @@ export const TEMPLATES={
   xbox:{name:'Xbox 手把',shape:'pad',test:(id,gp)=>gp&&gp.mapping==='standard'&&!(/dualsense|dualshock|wireless controller|054c|playstation/i.test(id)&&!/xbox|045e/i.test(id)),parts:[
     P('stick',300,300,{name:'左桿',side:'L'}),P('stick',560,390,{name:'右桿',side:'R'}),...STD_BTNS(['A','B','X','Y','LB','RB','LT','RT','檢視','選單'],'xbox')]},
   ps:{name:'PS 手把',shape:'pad',test:(id,gp)=>gp&&gp.mapping==='standard'&&/dualsense|dualshock|wireless controller|054c|playstation/i.test(id)&&!/xbox|045e/i.test(id),parts:[
-    P('stick',360,390,{name:'左桿',side:'L'}),P('stick',540,390,{name:'右桿',side:'R'}),...STD_BTNS(['✕','○','□','△','L1','R1','L2','R2','Create','Options'],'ps')]},
+    P('stick',360,400,{name:'左桿',side:'L'}),P('stick',540,400,{name:'右桿',side:'R'}),...STD_BTNS(['✕','○','□','△','L1','R1','L2','R2','Create','Options'],'ps',250,286)]},   // 2026-12-02：十字鍵原本跟左桿疊在一起
   rcBlank:{name:'空白遙控器',shape:'rc',parts:[P('stick',288,327,{name:'左桿',side:'L'}),P('stick',612,327,{name:'右桿',side:'R'})]},
   padBlank:{name:'空白手把',shape:'pad',parts:[P('stick',300,320,{name:'左桿',side:'L'}),P('stick',600,320,{name:'右桿',side:'R'})]},
 };

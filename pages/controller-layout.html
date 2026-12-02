@@ -60,7 +60,7 @@ kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
 <div class="wrap">
   <div class="top">
     <div><h1>🎮 搖桿外觀配置</h1><div class="sub">畫出你手上這支搖桿：放零件 → 動一下綁定 → 匯出。這頁只確認「哪個開關是哪個編號」，還不指派功能。</div></div>
-    <div class="bar" style="margin:0"><a class="btn" id="to-wiz" href="controller-wizard.html" title="外觀與綁定會帶到精靈第 8 步">帶到搖桿精靈 →</a><a class="btn" href="../index.html">首頁</a></div>
+    <div class="bar" style="margin:0"><button class="btn" id="from-wiz" type="button" title="把搖桿精靈存好的外觀、位置、綁定拉回來改（原本畫的可以按「復原」拿回來）">← 從搖桿精靈載入</button><a class="btn" id="to-wiz" href="controller-wizard.html" title="外觀與綁定會帶到精靈第 8 步">帶到搖桿精靈 →</a><a class="btn" href="../index.html">首頁</a></div>
   </div>
 
   <div class="card" style="margin-bottom:12px">
@@ -127,6 +127,8 @@ kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
 
 <script type="module">
 import { applySiteTheme } from '../core/v3-site.js'; applySiteTheme();
+import { gpCfgRead } from '../core/input.js';
+import { templateFor, makeLook, bindSticks } from '../core/layout-kit.js';
 
 const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
 const svg=$('stage'), W=900, CX=450, CY=320, GRID=10;
@@ -507,6 +509,19 @@ function loop(t){ const dt=Math.min(0.1,(t-tPrev)/1000); tPrev=t;
 // 開頁：讀上次的配置
 { const last=localStorage.getItem(STORE+':last'); if(last)load(last); }
 document.getElementById('to-wiz')?.addEventListener('click',()=>save());
+/* 2026-12-02 老師：「應該要能回載入，不然大家設計外觀做什麼」——把精靈存好的（或內建的）外觀拉回這頁再改。
+   來源：這台電腦精靈存的設定／內建設定（BETAFPV 等）的 look；Xbox、PS、S8 沒存過就用它們的範本＋目前的軸。換掉前先記一筆，按「復原」拿得回來。 */
+document.getElementById('from-wiz')?.addEventListener('click',()=>{
+  if(!gp){ alert('先接上搖桿，按任一顆鍵讓這頁認出它。'); return; }
+  const c=gpCfgRead(gp); let look=c&&c.look?JSON.parse(JSON.stringify(c.look)):null;
+  if(!look){ const k=templateFor(gp); if(k==='rcBlank'||k==='padBlank'){ alert('這支搖桿還沒在搖桿精靈存過外觀。先到搖桿精靈做完第 8 步「外觀與按鍵」，再回來載入。'); return; }
+    look=makeLook(k); if(c&&c.axes)bindSticks(look,{...c.axes,_throttleBottom:c.throttleType==='bottom'}); }
+  if(st.parts.length&&!confirm('會換成搖桿精靈裡的配置，目前畫的可以按「復原」拿回來。確定載入？'))return;
+  snap();
+  st={shape:SHAPES[look.shape]?look.shape:'pad',scale:look.scale||1,parts:look.parts.map((p,i)=>{ const q={id:i+1,type:p.type,x:p.x,y:p.y,name:p.name||'',label:p.label||null,bind:p.bind?JSON.parse(JSON.stringify(p.bind)):null};
+    if(p.dup)q.dup=p.dup; if(p.type==='sw'){ q.swInfo={pos:p.swPos||[],spring:!!p.spring}; if(p.bind&&p.bind.on===-1)q.inv=true; } return q; })};
+  seq=st.parts.length+1; sel=new Set(); save(); render();
+});
 render(); requestAnimationFrame(loop);
 globalThis.__lay={get st(){return st},get sel(){return sel},startBind,addPart,align,mirror,tidy,buildExport};
 </script>

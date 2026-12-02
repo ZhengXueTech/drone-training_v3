@@ -283,7 +283,7 @@ function glowTexture(){
   x.fillStyle=gr; x.fillRect(0,0,64,64);
   _glowTex=new THREE.CanvasTexture(c); return _glowTex;
 }
-export function buildSoccerCage({tint=0x3399ff,team=null,scale=1,tail=0xffffff,striker=false,cage='globe',cageColor=0xdfe5ee,ring='outer',printColor=0xff7a1a,top='disc'}={}){
+export function buildSoccerCage({tint=0x3399ff,team=null,scale=1,tail=0xffffff,striker=false,cage='globe',cageColor=0xdfe5ee,ring='outer',printColor=0xff7a1a,top='disc',ribbon=false}={}){
   if(typeof printColor==='string'&&PRINT_COLORS[printColor]) printColor=PRINT_COLORS[printColor].hex;
   const ringPos=ring;
   // team 指定時環燈用規定的紅／藍；前鋒尾燈＝對方隊色
@@ -435,8 +435,73 @@ export function buildSoccerCage({tint=0x3399ff,team=null,scale=1,tail=0xffffff,s
   // （v3：機頭黃色小三角拿掉——老師 11/17：有尾燈就分得出前後）
 
   mergeStatic(g,props);                     // v3 效能：不會動的零件依材質合併，一顆球從約 50 個繪製呼叫降到 20 個左右
+  if(ribbon&&striker)g.add(makeStrikerRibbon(tail));   // 2026-12-02 前鋒緞帶（只外觀；合併之後才加，因為它每幀會動）
   if(scale&&scale!==1)g.scale.setScalar(scale);
   return g;
+}
+
+/* ── 2026-12-02 前鋒緞帶（FAI F9 2026 B.1.6：主辦單位「得」要求前鋒在機底掛緞帶或薄旗，方便辨認）──
+   · 純外觀：不碰撞、不影響飛行或得分（得分看 soccer.js 的 role，不看外觀）。
+   · 只在足球場出現：drone-styles.js 只在有載入 soccer-arena.js 的頁面才要求；開關＝nd.settings.strikerRibbon（預設關）。
+   · 顏色＝前鋒尾燈色（對方隊色）。長 30 cm、寬 3 cm（規則沒定，取常見值）。
+   · 擺動：世界座標的簡單繩子（重力＋阻尼＋等長限制），在 onBeforeRender 更新，關卡不用改；
+     分割畫面同一幀會畫好幾次，用時間間隔擋掉重複計算。 */
+const RIB_KEY='nd.settings.strikerRibbon';
+export function strikerRibbonOn(){ try{ return localStorage.getItem(RIB_KEY)==='1'; }catch{ return false; } }
+const _ribbons=new Set(); globalThis.__ndRibbons=_ribbons;   // 測試用
+export function setStrikerRibbon(on){
+  try{ localStorage.setItem(RIB_KEY,on?'1':'0'); }catch{}
+  for(const r of _ribbons)r.visible=!!on;
+}
+const RIB_N=10, RIB_L=0.30, RIB_W=0.03, RIB_SEG=RIB_L/RIB_N;
+const _v=new THREE.Vector3(), _ax=new THREE.Vector3();
+function makeStrikerRibbon(color){
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array((RIB_N+1)*2*3),3));
+  const idx=[]; for(let i=0;i<RIB_N;i++){ const a=i*2; idx.push(a,a+1,a+2, a+1,a+3,a+2); }
+  geo.setIndex(idx);
+  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color,roughness:0.8,side:THREE.DoubleSide}));
+  m.frustumCulled=false; m.visible=strikerRibbonOn(); m.name='striker-ribbon';
+  m.userData.rib={p:null,q:null,t:0,ph:Math.random()*6};
+  m.onBeforeRender=function(){ ribbonStep(this); };
+  _ribbons.add(m);
+  return m;
+}
+function ribbonStep(m){
+  const g=m.parent; if(!g)return;
+  const st=m.userData.rib, now=performance.now();
+  if(st.p&&now-st.t<4)return;                      // 同一幀的第二個畫面（分割畫面）不重算
+  const dt=st.p?Math.min(0.05,(now-st.t)/1000):0; st.t=now;
+  g.updateMatrixWorld();
+  const anchor=new THREE.Vector3(0,BASE_Y,0).applyMatrix4(g.matrixWorld);   // 機底平底中心
+  if(!st.p){ st.p=[]; st.q=[];
+    for(let i=0;i<=RIB_N;i++){ const v=anchor.clone(); v.y-=i*RIB_SEG; st.p.push(v); st.q.push(v.clone()); } }
+  const P=st.p, Q=st.q;
+  P[0].copy(anchor); Q[0].copy(anchor);
+  if(dt>0){
+    st.ph+=dt;
+    const k=Math.pow(0.12,dt);                     // 空氣阻尼
+    for(let i=1;i<=RIB_N;i++){
+      _v.copy(P[i]).sub(Q[i]).multiplyScalar(k);
+      Q[i].copy(P[i]);
+      P[i].add(_v); P[i].y-=9.8*dt*dt;
+      // 槳下洗流＋一點飄動（很小，不會像發光特效那樣搶眼）
+      P[i].x+=Math.sin(st.ph*7+i*0.9)*0.0004*i; P[i].z+=Math.cos(st.ph*5.3+i*1.1)*0.0004*i;
+    }
+  }
+  for(let it=0;it<4;it++) for(let i=1;i<=RIB_N;i++){   // 等長限制
+    _v.copy(P[i]).sub(P[i-1]); const d=_v.length()||1e-6;
+    P[i].copy(P[i-1]).addScaledVector(_v,RIB_SEG/d);
+    if(P[i].y<0.004)P[i].y=0.004;                  // 停在地上時躺在地板上
+  }
+  // 寬度方向：機體的左右軸
+  _ax.set(1,0,0).transformDirection(g.matrixWorld).multiplyScalar(RIB_W/2);
+  const pos=m.geometry.attributes.position, inv=new THREE.Matrix4().copy(g.matrixWorld).invert();
+  for(let i=0;i<=RIB_N;i++){
+    _v.copy(P[i]).sub(_ax).applyMatrix4(inv); pos.setXYZ(i*2,_v.x,_v.y,_v.z);
+    _v.copy(P[i]).add(_ax).applyMatrix4(inv); pos.setXYZ(i*2+1,_v.x,_v.y,_v.z);
+  }
+  pos.needsUpdate=true;
 }
 
 /* 每幀呼叫：槳的轉速跟「離地程度」連動（停在地上＝槳停）。
