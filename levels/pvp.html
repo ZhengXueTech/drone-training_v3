@@ -70,6 +70,7 @@ import { UI } from '../core/ui.js';
 import { renderSplit } from '../core/camera.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
 import '../core/soccer-arena.js';   // 2026-10-11 足球場畫面升級（競技場外觀＋畫質選擇；物理規則不動）
+import { Replay } from '../core/replay.js';   // 2026-12-02 多人對打也能回放最近 15 秒
 import { FIELD, TA, SOCCER_SEATS, SoccerDrone, buildSoccerField,
          resolveCollisions, checkGoal, ownRingJudge, SOCCER_FEEL } from '../core/systems/soccer.js';
 import { powerReset, powerAlerts } from '../core/systems/power.js';   // 2026-11-28 跟第三章同一套：電池與過熱
@@ -124,6 +125,13 @@ const drones=SOCCER_SEATS.map((cfg,i)=>{
   return d;
 });
 const refDrone=drones[refIdx];
+/* 2026-12-02 老師：多打多也要能回放（暫停選單「📼 回放」）。回放結束要把分割畫面的 renderFn 接回來（replay.close() 會清掉）。 */
+const replay=new Replay({engine,input,drones,field:F,teamA:TA,focus:refDrone,
+  label:d=>{ const i=drones.indexOf(d), h=humanIdx.indexOf(i);
+    return (d.team===TA?'A':'B')+'隊'+(d.role==='striker'?'前鋒':d.role==='support'?'中場':'後衛')+(h>=0?'（P'+(h+1)+'）':'（AI）'); }});
+function openReplay(){ ui.closeModal(); engine.paused=true;
+  if(!replay.open(()=>{ if(humanCount>=2)setupGroupRender(); showPauseModal(); })){
+    showPauseModal(); if(hud)hud.toast('還沒有可以回放的畫面（至少要飛 1 秒）','warn'); } }
 function applyMachine(){ drones.forEach(d=>{ if(!d.isPlayer)return; d.hitFx=hitFx; d.power=powerOn; if(powerOn)powerReset(d); }); }
 const _gpPrev={};
 
@@ -365,6 +373,7 @@ function triggerGoal(team){
   document.getElementById('goal-sub').textContent=team==='A'?'🔵 A隊得分！':'🔴 B隊得分！';
   ov.style.display='flex';
   sfx.play(team==='A'?'finish':'warn');
+  replay.mark('⚽ '+team+'隊進球');
   if(team===(refDrone.team===TA?'A':'B')){hud&&hud.toast('進球後全隊退回己方半場！','warn');returnWarned=true;}
   setTimeout(()=>ov.style.display='none',1600);
 }
@@ -376,6 +385,7 @@ function ringFoul(d,reason){
   const ov=document.getElementById('goal-ov'), wd=document.getElementById('goal-word');
   wd.textContent='犯規'; wd.style.color='#ffcc33'; wd.style.textShadow='none';
   document.getElementById('goal-sub').textContent=`⚖ ${who}：${reason}　→ ${opp}隊 +1`;
+  replay.mark('⚖ '+who+'犯規');
   ov.style.display='flex'; sfx.play('warn');
   setTimeout(()=>{ ov.style.display='none'; wd.textContent='GOAL!'; },2600);
 }
@@ -459,6 +469,7 @@ function startMatch(){
   if(hud){hud.setMission('⚽ 第 1 節');hud.toast(holdOff?'開賽！無定高：放開油門會下墜':'開賽！',holdOff?'warn':'ok');}
 }
 function togglePause(){
+  if(replay.active)return;
   if(!engine.simStarted||phase==='match_end')return;
   engine.paused=!engine.paused;
   if(engine.paused)showPauseModal(); else ui.closeModal();
@@ -468,6 +479,7 @@ function showPauseModal(){
     html:`<p>第 ${curSet} 節　A ${setGoals.A}:${setGoals.B} B　剩 ${Math.ceil(setTimer)} 秒</p>`,
     buttons:[
       {id:'b-resume',label:'繼續',onClick:togglePause},
+      {id:'b-replay',label:'📼 回放最近 15 秒（多視角）',onClick:openReplay},
       {id:'b-audio',label:'音效：'+(sfx.enabled?'開':'關'),
         onClick:()=>{sfx.toggle();sfx.play('click');showPauseModal();}},
       {id:'b-rumble',label:'碰撞震動：'+(rumbleOn()?'開':'關'),
@@ -531,6 +543,7 @@ engine.start((dt,simStarted)=>{
       d.mesh.userData.spin.rotation.z+=dt*.6;
     }
   }
+  if(simStarted&&phase==='playing')replay.record(dt,`第 ${curSet} 節　A ${setGoals.A}:${setGoals.B} B　剩 ${Math.ceil(setTimer)} 秒`);
   goals.forEach((g,i)=>{g.mesh.rotation.z+=dt*(i?.25:.2);
     g.light.intensity=0.3;   /* 2026-11-21：球門燈不再呼吸閃爍（看久會暈） */});
 
