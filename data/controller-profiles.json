@@ -65,60 +65,6 @@
       "created": "2026-10-04",
       "browser": "edge",
       "os": "windows"
-    },
-    {
-      "id": "BETAFPV Joystick (Vendor: 0483 Product: 572b)",
-      "name": "BETAFPV Joystick",
-      "labels": {},
-      "axes": {
-        "throttle": {
-          "i": 2,
-          "inv": false,
-          "rest": 0,
-          "min": -1,
-          "max": 1
-        },
-        "yaw": {
-          "i": 3,
-          "inv": false,
-          "rest": -0.0005,
-          "min": -1.001,
-          "max": 1
-        },
-        "pitch": {
-          "i": 1,
-          "inv": false,
-          "rest": -0.0005,
-          "min": -1.001,
-          "max": 1
-        },
-        "roll": {
-          "i": 0,
-          "inv": false,
-          "rest": -0.0005,
-          "min": -1.001,
-          "max": 1
-        }
-      },
-      "throttleType": "bottom",
-      "shape": "rc",
-      "buttons": {
-        "gear": 1,
-        "mode": 3,
-        "confirm": 6
-      },
-      "axBtns": [
-        {
-          "ax": 4,
-          "type": "toggle",
-          "fn": "camCycle"
-        }
-      ],
-      "deadzone": 0.08,
-      "expo": 0,
-      "created": "2026-10-05",
-      "browser": "chrome",
-      "os": "windows"
     }
   ]
 }

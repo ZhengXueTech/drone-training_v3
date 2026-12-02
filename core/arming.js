@@ -15,6 +15,7 @@
    關卡不想要起槳：在 import input.js 之前設 globalThis.__ndArmOff=true。
    關卡要自訂「在不在地上」（例如高樓陽台停機墊）：armHub.groundFn=(drone)=>true/false。 */
 import { sfx } from './audio.js';
+const abVal=(gp,ab)=>ab.b!=null?(gp.buttons[ab.b]?.pressed?1:-1):(gp.axes[ab.ax]??0);   // 撥桿開關值（軸，或接在按鈕上的撥桿）
 // three 只在關卡頁（有 importmap）動態載入：input.js 也被 pairing／精靈等沒有 importmap 的頁面引用，靜態 import 'three' 會讓那些頁面整個掛掉
 let THREE=null;
 
@@ -70,7 +71,7 @@ class Seat{
       return (!this.armed||this._relLock)?{...p,...NEUTRAL}:p; }
     let want=null;
     if(m==='switch'){
-      const ab=cfg.axBtns.find(b=>b.fn==='arm'), on=((gp.axes[ab.ax]??0)-(ab.mid??0))*(ab.on||1)>0.3;
+      const ab=cfg.axBtns.find(b=>b.fn==='arm'), on=(abVal(gp,ab)-(ab.mid??0))*(ab.on||1)>0.3;
       if(this._swPrev===null){ this._swPrev=on; this._swBlock=on; }
       /* 2026-11-29 老師：撥桿和內八手勢兩種都能用。用手勢（或按鍵）起槳時撥桿是「關」的——不能因此馬上停槳；
          要等撥桿撥到「開」（這時改由撥桿接手），再撥回「關」才停槳。 */

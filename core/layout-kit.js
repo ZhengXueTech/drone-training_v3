@@ -230,7 +230,7 @@ export const DRAFT_KEY='nd.layoutDraft';
 export function draftFor(gpId){
   try{ const d=JSON.parse(localStorage.getItem(DRAFT_KEY+':'+gpId)); if(!d||!Array.isArray(d.parts)||!d.parts.length)return null;
     const look={shape:d.shape||'rc',scale:d.scale||1,tpl:'draft',parts:d.parts.map((p,i)=>{ const q={id:i+1,type:p.type,x:p.x,y:p.y,name:p.name||'',label:p.label||null,bind:p.bind||null};
-      if(p.dup)q.dup=p.dup; if(p.inv)q.inv=true; if(p.type==='sw'){ q.swPos=(p.swInfo&&p.swInfo.pos)||p.swPos||[]; q.spring=!!((p.swInfo&&p.swInfo.spring)||p.swSpring); } return q; })};
+      if(p.type==='stick')q.side=p.x>450?'R':'L'; if(p.dup)q.dup=p.dup; if(p.inv)q.inv=true; if(p.type==='sw'){ q.swPos=(p.swInfo&&p.swInfo.pos)||p.swPos||[]; q.spring=!!((p.swInfo&&p.swInfo.spring)||p.swSpring); } return q; })};
     for(const q of look.parts) if(q.type!=='stick'&&q.bind&&!q.fn) q.fn=suggestFn(q,look)||undefined;
     return look; }catch{ return null; }
 }

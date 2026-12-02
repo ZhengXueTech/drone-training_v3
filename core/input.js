@@ -91,7 +91,32 @@ const _S8_FLY={..._S8_BASE,buttons:{confirm:-1,back:0,camCycle:-1,action:-1,..._
   axBtns:[..._S8_SW,{ax:6,type:'toggle',fn:'action'}]};
 /* 現在是不是「選單」：沒有關卡引擎的頁面（首頁、精靈、大廳）或關卡裡有選單／暫停畫面開著 */
 export function menuCtx(){ return !globalThis.__ndEngine||!!(globalThis.__ndUI&&globalThis.__ndUI.modalOpen); }
-const _STARTRC_CFG=_S8_MENU;   // 舊名稱保留（其他地方若有引用）
+const _STARTRC_CFG=_S8_MENU;
+/* 2026-12-02 BETAFPV 遙控器（BETAFPV Joystick, Vendor 0483 Product 572b）：老師用「搖桿外觀配置」頁量好、定案。
+   沒有中央鍵（中間那顆只是電源）；撥桿撥上＝−1；左外撥桿是按鈕 3（撥下＝按著）。
+     左外 2 段：起槳（撥上＝起槳）｜左內 3 段：選單＝返回、飛行＝動作｜右內 3 段：視角｜右外 2 段：選單＝確認、飛行＝暫停（取代 S8 中央鍵；檔位在開始畫面選）
+   跟 S8 盡量一樣，學生換遙控器不用重學。 */
+const _BF_LOOK={shape:'pad',scale:1,tpl:'betafpv',parts:[
+  {id:1,type:'stick',side:'L',x:288,y:327,name:'左搖桿',bind:{y:{i:2,s:1,rest:0,free:true},x:{i:3,s:1,rest:0}}},
+  {id:2,type:'stick',side:'R',x:612,y:327,name:'右搖桿',bind:{y:{i:1,s:1,rest:0},x:{i:0,s:1,rest:0}}},
+  {id:3,type:'sw',x:230,y:134,name:'左外撥桿',bind:{bs:[3],on:-1,mid:0},swPos:[-1,1],fn:'arm'},
+  {id:4,type:'sw',x:290,y:134,name:'左內撥桿',bind:{a:5,on:-1,mid:0},swPos:[-1,0,1],fn:'back',flyFn:'action'},
+  {id:5,type:'sw',x:620,y:133,name:'右內撥桿',bind:{a:4,on:-1,mid:0},swPos:[-1,0,1],fn:'camCycle'},
+  {id:6,type:'sw',x:680,y:133,name:'右外撥桿',bind:{a:6,on:-1,mid:0},swPos:[-1,1],fn:'confirm',flyFn:'back'}]};
+const _BF_BASE={
+  axes:{yaw:{i:3,inv:false},throttle:{i:2,inv:false},roll:{i:0,inv:false},pitch:{i:1,inv:false}},
+  throttleType:'bottom',
+  hide:Array.from({length:16},(_,i)=>'b'+i),
+  dualLabel:{a6:'確認／暫停',a5:'返回／動作'},
+  labels:{b3:'左外撥桿',a5:'左內撥桿',a4:'右內撥桿',a6:'右外撥桿'},
+  swUp:-1, ctx:true, look:_BF_LOOK, deadzone:0.12, expo:0
+};
+const _BF_OFF={pilotCycle:-1,crouch:-1,mode:-1,selfLevel:-1,gear:-1,confirm:-1,back:-1,camCycle:-1,action:-1};
+const _BF_SW=[{b:3,type:'hold',fn:'arm',on:-1,mid:0},{ax:4,type:'3pos',fn:'camCycle'}];
+const _BF_MENU={..._BF_BASE,buttons:{..._BF_OFF},axBtns:[..._BF_SW,{ax:5,type:'toggle',fn:'back'},{ax:6,type:'toggle',fn:'confirm'}]};
+const _BF_FLY ={..._BF_BASE,buttons:{..._BF_OFF},axBtns:[..._BF_SW,{ax:5,type:'toggle',fn:'action'},{ax:6,type:'toggle',fn:'back'}]};
+/* 撥桿開關的目前值：軸＝原值；接在按鈕上的撥桿（ab.b）＝按著 +1、放開 −1 */
+export function abVal(gp,ab){ return ab.b!=null?(gp.buttons[ab.b]?.pressed?1:-1):(gp.axes[ab.ax]??0); }   // 舊名稱保留（其他地方若有引用）
 /* 視角鍵鎖：老師在搖桿設定頁切換（nd.settings.camLock＝'1' 鎖住／'0' 開啟）；沒設定時，手把預設鎖住、遙控器（撥桿多）預設開啟。
    鎖住時搖桿的視角鍵／撥桿不換視角；要換視角：暫停選單的「🎥 切換視角」或鍵盤 C。 */
 const CAM_LOCK='nd.settings.camLock';
@@ -118,6 +143,7 @@ export function gpCfgRead(gp){
     return c; }
   const id = gp.id.toLowerCase();
   if(id.includes('startrc'))                                        return menuCtx()?_S8_MENU:_S8_FLY;
+  if(id.includes('betafpv')||(id.includes('0483')&&id.includes('572b'))) return menuCtx()?_BF_MENU:_BF_FLY;
   if(id.includes('xinput'))                                         return _XBOX_360_CFG;
   if(id.includes('hid-compliant')||id.includes('standard gamepad')) return _XBOX_ONE_HID_CFG;
   if(id.includes('0810'))                                           return _PS2_USB_CFG;
@@ -324,19 +350,19 @@ export class InputManager{
     if(cfg&&cfg.axBtns){
       const ab=cfg.axBtns.find(b=>b.fn===name);
       if(ab!=null){
-        const key=gp.id+'_'+ab.ax;
-        const cur=gp.axes[ab.ax]??0;
+        const key=gp.id+'_'+(ab.b!=null?'b'+ab.b:ab.ax);
+        const cur=abVal(gp,ab);
         // 位置型（按住類功能、檔位）：撥桿停在「開」的那一邊＝按住
         if(ab.type==='hold') return (cur-(ab.mid??0))*(ab.on||1)>0.3;
         // 同一幀被問第二次（例如選單和關卡都問「確認」）回同一個答案，不然第二個人永遠拿到 false
-        const ck=this._axCache[key]; if(this._frame>0&&ck&&ck.f===this._frame) return ck.v;
+        const ck=this._axCache[key+'|'+name]; if(this._frame>0&&ck&&ck.f===this._frame) return ck.v;   // 2026-12-02：快取要分功能——同一個撥桿飛行＝暫停、選單＝確認，暫停一打開同一幀問「確認」不能拿到「暫停」那一下
         const prev=this._axPrev[key]??cur;
         this._axPrev[key]=cur;
         let v=false;
         if(ab.type==='2pos') v=prev>0.5&&cur<-0.5;
         else if(ab.type==='3pos'){const pz=Math.abs(prev)<0.3; v=Math.abs(cur)>=0.3&&pz;}
         else if(ab.type==='toggle') v=Math.abs(cur-prev)>0.5;   // Phase 7：精靈指派的撥桿開關，撥任何一下都算
-        this._axCache[key]={f:this._frame,v};
+        this._axCache[key+'|'+name]={f:this._frame,v};
         return v;
       }
     }
