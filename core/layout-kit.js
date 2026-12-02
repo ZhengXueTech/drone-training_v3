@@ -223,3 +223,14 @@ export function freeSpotFor(look,type){
   let x=CX, y=CY+80*k; while(!free(x,y)&&y<VB_H-30){ x+=46; if(x>VB_W-60){ x=60; y+=48; } }
   return [Math.round(x),Math.round(y)];
 }
+
+/* 2026-12-02 老師：在「外觀配置」頁畫好、綁好的配置，到搖桿精靈沒有帶過去。
+   外觀配置頁存在 localStorage 'nd.layoutDraft:<搖桿 id>'，這裡轉成精靈的 look 格式（功能用 suggestFn 先填，精靈第 8 步可改） */
+export const DRAFT_KEY='nd.layoutDraft';
+export function draftFor(gpId){
+  try{ const d=JSON.parse(localStorage.getItem(DRAFT_KEY+':'+gpId)); if(!d||!Array.isArray(d.parts)||!d.parts.length)return null;
+    const look={shape:d.shape||'rc',scale:d.scale||1,tpl:'draft',parts:d.parts.map((p,i)=>{ const q={id:i+1,type:p.type,x:p.x,y:p.y,name:p.name||'',label:p.label||null,bind:p.bind||null};
+      if(p.dup)q.dup=p.dup; if(p.inv)q.inv=true; if(p.type==='sw'){ q.swPos=(p.swInfo&&p.swInfo.pos)||p.swPos||[]; q.spring=!!((p.swInfo&&p.swInfo.spring)||p.swSpring); } return q; })};
+    for(const q of look.parts) if(q.type!=='stick'&&q.bind&&!q.fn) q.fn=suggestFn(q,look)||undefined;
+    return look; }catch{ return null; }
+}

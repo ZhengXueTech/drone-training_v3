@@ -60,7 +60,7 @@ kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:
 <div class="wrap">
   <div class="top">
     <div><h1>🎮 搖桿外觀配置</h1><div class="sub">畫出你手上這支搖桿：放零件 → 動一下綁定 → 匯出。這頁只確認「哪個開關是哪個編號」，還不指派功能。</div></div>
-    <div class="bar" style="margin:0"><a class="btn" href="controller-wizard.html">← 搖桿精靈</a><a class="btn" href="../index.html">首頁</a></div>
+    <div class="bar" style="margin:0"><a class="btn" id="to-wiz" href="controller-wizard.html" title="外觀與綁定會帶到精靈第 8 步">帶到搖桿精靈 →</a><a class="btn" href="../index.html">首頁</a></div>
   </div>
 
   <div class="card" style="margin-bottom:12px">
@@ -506,6 +506,7 @@ function loop(t){ const dt=Math.min(0.1,(t-tPrev)/1000); tPrev=t;
 
 // 開頁：讀上次的配置
 { const last=localStorage.getItem(STORE+':last'); if(last)load(last); }
+document.getElementById('to-wiz')?.addEventListener('click',()=>save());
 render(); requestAnimationFrame(loop);
 globalThis.__lay={get st(){return st},get sel(){return sel},startBind,addPart,align,mirror,tidy,buildExport};
 </script>

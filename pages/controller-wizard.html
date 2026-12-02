@@ -151,6 +151,7 @@ details.adv .box{background:rgba(11,27,51,.6);}
 import { InputManager, gpCfgRead, DEF_BTN } from '../core/input.js';
 import { buildDiagram, shapeFor, SHAPES } from '../core/controller-diagram.js';
 import { createStickGuide } from '../core/stick-guide.js';   // 2026-10-07 示範動作＋搖桿範圍
+import { draftFor } from '../core/layout-kit.js';
 import { SHAPES as LK_SHAPES, LABEL_SETS, FN_TEXT, FN_ORDER, TEMPLATES, templateFor, makeLook, bindSticks, lookSvg, liveLook, lookToButtons, Detector, swKind, suggestFn, freeSpotFor, bindTag } from '../core/layout-kit.js';   // 2026-11-30 第 8 步：外觀與按鍵
 import { cloudSource, cloudError, listCloudProfiles, uploadProfile, pingCloud, setGasUrl, gasUrl, cloudState, fetchCloudProfiles, saveProfile, deleteProfile, listLocalProfiles, listFileProfiles, exportProfiles, importProfiles, envInfo, AXIS_NAMES, profileFor, profileSource, setDraftProfile }
   from '../core/controller-profiles.js';
@@ -492,7 +493,7 @@ function render0(){
 /* ── 第 8 步：外觀與按鍵（core/layout-kit.js）── */
 function lkAxes(){ return {...st.axes,_throttleBottom:st.throttleType==='bottom'}; }
 function lkEnsure(gp){
-  if(!st.look){ st.look=makeLook(templateFor(gp)); }
+  if(!st.look){ const d=gp&&draftFor(gp.id); if(d){ st.look=d; st.lkFromDraft=true; } else st.look=makeLook(templateFor(gp)); }
   bindSticks(st.look,lkAxes());
   if(!st.lkDet)st.lkDet=new Detector();
 }
@@ -503,7 +504,7 @@ function lkList(){ const el=$('lk-list'); if(!el)return;
 const lkFnTxt=p=>p.flyFn&&p.flyFn!==p.fn?`選單 ${p.fn?FN_TEXT[p.fn]:'—'}／飛行 ${FN_TEXT[p.flyFn]}`:(p.fn?FN_TEXT[p.fn]:'');
 function lkCheck(){ const m=$('lk-msg'); if(!m)return; const fns=new Set(st.look.parts.map(p=>p.fn).filter(Boolean)), miss=['confirm','back'].filter(f=>!fns.has(f));
   const flyBack=st.look.parts.some(p=>(p.flyFn||p.fn)==='back');
-  m.innerHTML=miss.length?`<span class="warn">還需要指派：${miss.map(f=>FN_TEXT[f]).join('、')}（選單要用）</span>`:(flyBack?'<span class="ok">✓ 確認、返回都有了</span>':'<span class="warn">飛行中沒有「暫停」：建議把一個開關的飛行用途設成「返回／暫停」</span>');
+  m.innerHTML=(st.lkFromDraft?'<span class="ok">✓ 已帶入「搖桿外觀配置」頁畫好的外觀與綁定；功能先幫你配好了，點零件可以改。</span><br>':'')+(miss.length?`<span class="warn">還需要指派：${miss.map(f=>FN_TEXT[f]).join('、')}（選單要用）</span>`:(flyBack?'<span class="ok">✓ 確認、返回都有了</span>':'<span class="warn">飛行中沒有「暫停」：建議把一個開關的飛行用途設成「返回／暫停」</span>'));
   const d=$('lk-done'); if(d)d.disabled=!!miss.length; }
 function lkProp(){
   const P=$('lk-prop'); if(!P)return; const p=st.look.parts.find(q=>q.id===st.lkSel);
@@ -750,6 +751,7 @@ reset(); renderList(); loop();
 setTimeout(renderList,800);                 // 等資料夾設定檔讀完再刷新一次
 </script>
 <script type="module">
+import { draftFor } from '../core/layout-kit.js';
 /* ── v3 快速檢查（2026-11-17）──
    認得的搖桿（Xbox／PS／Switch 標準手把、內建支援、這台電腦或老師已經設好的）→ 直接顯示「可以飛了」＋即時測試；
    不順手可以按「重新設定」進 9 步精靈。認不得的 → 自動打開精靈。老師功能、已存設定收進「進階」。 */
@@ -795,7 +797,7 @@ function paint(gp){
       <div class="row"><button id="q-wiz">我用的是遙控器／沒見過的搖桿 → 開始設定</button></div>`; $('q-wiz').onclick=showWiz; return; }
   cur=gp.id;
   if(!known(gp)){ $('q-body').innerHTML=`<p class="hero">🆕 第一次見到這支：<span class="warn">${esc(niceName(gp))}</span></p>
-      <p>請跟著下面的設定做一次，大約 1 分鐘。做完之後，這台電腦接上同一支就會自動套用。</p>`; showWiz(); return; }
+      <p>請跟著下面的設定做一次，大約 1 分鐘。做完之後，這台電腦接上同一支就會自動套用。</p>${draftFor(gp.id)?'<p class="ok">✓ 找到你在「搖桿外觀配置」頁畫好的配置：第 8 步「外觀與按鍵」會直接用它，前面幾步照常做就好。</p>':''}`; showWiz(); return; }
   input=input||new InputManager();
   $('q-body').innerHTML=`<p class="hero">✅ 認得你的 <span class="ok">${esc(niceName(gp))}</span>，可以直接飛了！</p>
     <p class="sub">動一動兩支搖桿、按一按按鈕，確認綠點跟著你的手走、按鈕燈會亮（以美國手顯示：左手＝油門／轉向，右手＝前後／左右）。</p>
