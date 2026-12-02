@@ -187,6 +187,7 @@ export class HUD{
     this.flags={battery:true,liquid:false,wind:true,minimap:true,telemetry:true,gpbar:true,
                 attitude:false,...flags};
     this._toastT=0;
+    addEventListener('nd-camlocked',()=>this.toast('🔒 視角鍵鎖住了：到「搖桿設定」開啟，或用暫停選單「切換視角」、鍵盤 C'));   // 2026-12-02
     this._mapBigT=0;
     this._offTarget=null;          // Vector3 | null（螢幕外指示器目標）
     this._buildDOM();
@@ -345,7 +346,7 @@ export class HUD{
     const exText=(extra&&typeof extra==='object')?(extra[device]||''):(extra||'');
     const exHtml=exText?('・'+exText):'';
     if(device==='gamepad'){
-      let h=(globalThis.__ndHandSwap?'🎮 左桿 俯仰/偏航・右桿 油門/翻滾・':'🎮 左桿 油門/偏航・右桿 俯仰/翻滾・')+'<kbd>{camCycle}</kbd>視角・<kbd>{crouch}</kbd>蹲・<kbd>{confirm}</kbd>確認・<kbd>{back}</kbd>暫停'+exHtml;
+      let h=(globalThis.__ndHandSwap?'🎮 左桿 俯仰/偏航・右桿 油門/翻滾・':'🎮 左桿 油門/偏航・右桿 俯仰/翻滾・')+'<kbd>{camCycle}</kbd>'+(globalThis.__ndCamLocked?'視角🔒':'視角')+'・<kbd>{crouch}</kbd>蹲・<kbd>{confirm}</kbd>確認・<kbd>{back}</kbd>暫停'+exHtml;
       // 提示字串裡寫功能代號 {gear}、{action}…，這裡換成這支手把上實際的鍵名（input.player() 每幀提供；
       // 標準手把＝RT／LB…，PS＝R2／L1…，有設定檔的搖桿＝設定的鈕或撥桿，沒指派＝鍵盤按法）
       const L=globalThis.__ndBtnLabels||{confirm:'A',back:'B',camCycle:'≡',pilotCycle:'⧉',crouch:'十字↓',gear:'RT',mode:'LT',action:'LB',selfLevel:'RB'};

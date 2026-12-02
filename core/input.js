@@ -343,9 +343,9 @@ export class InputManager{
     if(invert)v=-v;
     return _expo(v,expo);
   }
-  gpBtn(gp,name,cfg){
+  gpBtn(gp,name,cfg,noLock){
     cfg=cfg||gpCfgRead(gp);
-    if(name==='camCycle'&&camLocked(gp))return false;
+    if(!noLock&&name==='camCycle'&&camLocked(gp))return false;
     const def=DEF_BTN;
     if(cfg&&cfg.axBtns){
       const ab=cfg.axBtns.find(b=>b.fn===name);
@@ -386,7 +386,13 @@ export class InputManager{
      每幀呼叫一次即可，回傳「這一幀剛觸發」。 */
   gpFnEdge(gp,name,cfg){
     cfg=cfg||gpCfgRead(gp);
-    if(name==='camCycle'&&camLocked(gp))return false;
+    if(name==='camCycle'&&camLocked(gp)){
+      // 2026-12-02 老師：可以鎖，但要提示哪裡開 → 鎖住時按了視角鍵，畫面跳一句提示（hud 接 nd-camlocked）
+      const ab=cfg?.axBtns?.find(b=>b.fn===name);
+      const hit=ab?this.gpBtn(gp,name,cfg,true):this.gpBtnEdge(gp,cfg?.buttons?.[name]??DEF_BTN[name]??0);
+      if(hit){ const now=performance.now(); if(!(this._lkT>now-2500)){ this._lkT=now; try{ dispatchEvent(new CustomEvent('nd-camlocked')); }catch{} } }
+      return false;
+    }
     if(cfg&&cfg.axBtns&&cfg.axBtns.find(b=>b.fn===name))
       return this.gpBtn(gp,name,cfg);
     const def=DEF_BTN;
@@ -480,6 +486,7 @@ export class InputManager{
     const gp=gps[n];
     if(gp){
       const cfg=gpCfgRead(gp);
+      globalThis.__ndCamLocked=camLocked(gp);   // hud 提示列在「視角」加 🔒
       globalThis.__ndBtnLabels=this.btnLabels(gp);   // hud.setGpBar 依此把 {gear} 這類代號換成這支手把上的鍵名
       const o={ device:'gamepad', id:gp.id, pad:gp.index,
         throttle:this.gpAxis(gp,'throttle',cfg), yaw:this.gpAxis(gp,'yaw',cfg),

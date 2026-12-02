@@ -58,6 +58,9 @@ class Seat{
     this.hub._flash((this.hub.many?this.label+'：':'')+(v?(this._relLock?'🌀 馬達轉了！先放開搖桿，再推油門起飛':'🌀 已起槳　馬達怠速中，推油門起飛'):air?'⚠ 空中停槳！馬達停了，飛機直接掉下去':'🔒 已停槳'),!v&&air);
   }
   _warn(t){ if(this._wT>0)return; this._wT=2.5; this.hub._flash('⚠ '+(this.hub.many?this.label+'：':'')+t,true); }
+  /* 2026-12-02：起槳自己記按鈕前一刻狀態，不跟 input.gpBtnEdge 共用——
+     共用時這裡每幀先讀走 Y 的「剛按下」，搖桿精靈把 Y 指定成視角（或別的功能）時，關卡就再也收不到那一下。 */
+  _edge(gp,i){ const k=gp.id+'_'+i, cur=!!gp.buttons[i]?.pressed, prev=(this._bp||(this._bp={}))[k]??cur; this._bp[k]=cur; return cur&&!prev; }
   _toggleWant(air){ if(!this.armed)return true; if(air){ this._warn('空中不能用按鍵停槳，先降落'); return null; } return false; }
   tick(dt,p,gp,cfg,kbCode){
     const input=this.hub.input, air=this.airborne();
@@ -91,11 +94,11 @@ class Seat{
       if(!gest){ this._g=0; if(Math.abs(y)<0.3&&Math.abs(r)<0.3)this._gLock=false; }
       if(this._relLock&&Math.abs(y)<0.3&&Math.abs(r)<0.3&&Math.abs(pi)<0.3)this._relLock=false;
     }
-    if(gp&&Number.isInteger(cfg?.buttons?.arm)&&cfg.buttons.arm>=0){ if(input.gpBtnEdge(gp,cfg.buttons.arm))want=this._toggleWant(air); }
+    if(gp&&Number.isInteger(cfg?.buttons?.arm)&&cfg.buttons.arm>=0){ if(this._edge(gp,cfg.buttons.arm))want=this._toggleWant(air); }
     this._yFree=false;
     if(gp&&m==='pad'&&gp.mapping==='standard'){
       const used=Object.values(cfg?.buttons||{}).includes(3)||(cfg?.buttons&&cfg.buttons.arm>=0);
-      this._yFree=!used; const e=input.gpBtnEdge(gp,3);
+      this._yFree=!used; const e=this._edge(gp,3);
       if(e&&!used)want=this._toggleWant(air);
     }
     if(this._kb||this._click){ this._kb=false; this._click=false; want=this._toggleWant(air); }
