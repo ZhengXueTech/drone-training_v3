@@ -109,7 +109,7 @@ function fire(v,k,dt){
 function tick(){
   requestAnimationFrame(tick);
   const now=performance.now(), dt=Math.min(0.1,(now-last)/1000); last=now;
-  if(document.getElementById('ndx-ov')){ hold.reset(); return; }   // 離線 EXE 的「程式設定」開著：手把交給設定畫面
+  if(document.getElementById('ndx-ov')||document.getElementById('nd-rep')){ hold.reset(); return; }   // 離線 EXE 的「程式設定」開著：手把交給設定畫面
   const gp=input.gamepads()[0];
   if(!gp){ hold.reset(); return; }
   const cfg=gpCfgRead(gp);

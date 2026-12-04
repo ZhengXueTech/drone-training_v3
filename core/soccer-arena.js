@@ -232,6 +232,12 @@ HUD.prototype.setProgress=function(t){ const m=/(?:藍|A)\s*(\d+)\s*:\s*(\d+)\s*
   hudInfo.extra=String(t||'').replace(/(?:藍|A)\s*\d+\s*:\s*\d+\s*(?:紅|B)/,'').trim(); return _sp.apply(this,arguments); };
 HUD.prototype.setTimer=function(t){ boardState.t=(t==null?null:t); drawBoard(); return _st.apply(this,arguments); };
 HUD.prototype.setMission=function(t){ const m=/第\s*(\d+)\s*[節局]/.exec(t||''); if(m){ boardState.set=+m[1]; drawBoard(); } hudInfo.mission=String(t||''); return _sm.apply(this,arguments); };
+/* 2026-12-04 多人分割畫面（pvp 2 人以上）沒有 HUD → 關卡直接把比分、時間、節數送進計分板（新增的平行入口，既有 HUD 流程不變） */
+export function setBoard({a,b,t,set}={}){ let ch=false;
+  if(a!=null&&a!==boardState.a){ boardState.a=a; ch=true; } if(b!=null&&b!==boardState.b){ boardState.b=b; ch=true; }
+  if(set!=null&&set!==boardState.set){ boardState.set=set; ch=true; }
+  const tt=t==null?null:Math.ceil(t); if(tt!==(boardState.t==null?null:Math.ceil(boardState.t))){ boardState.t=t; ch=true; } else boardState.t=t;
+  if(ch)drawBoard(); }
 const _smo=HUD.prototype.setModes;
 HUD.prototype.setModes=function(f,c){ hudInfo.flight=f; hudInfo.cam=c; return _smo.apply(this,arguments); };
 const _pl=InputManager.prototype.player;

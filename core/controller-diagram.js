@@ -63,13 +63,22 @@ function padPos(shape){
 }
 
 const LOCK_P=()=>_camLk?`<p class="sub" style="text-align:center;margin:4px 0 0;color:#fde68a">🔒 視角鍵目前鎖住（防止誤按）。要用：到「搖桿設定」頁按「🎥 視角鍵」開啟；現在可用暫停選單「🎥 切換視角」或鍵盤 C</p>`:'';
+/* 2026-12-04 老師（Turtle Beach 的 B＝暫停＋檔位）：同一顆鈕指定了兩個功能 → 黃字提醒，按一下會同時觸發 */
+const _SN=['A','B','X','Y','LB','RB','LT','RT','⧉','≡','壓左桿','壓右桿','十字↑','十字↓','十字←','十字→'];
+function DUP_P(cfg,gp){
+  if(!cfg||!cfg.buttons)return '';
+  const by={}; for(const [f,i] of Object.entries(cfg.buttons)){ if(i==null||i<0||!FN_TEXT[f])continue; if(cfg.dualLabel?.['b'+i])continue; (by[i]=by[i]||[]).push(f); }
+  const std=gp&&gp.mapping==='standard';
+  const L=Object.entries(by).filter(([,fs])=>fs.length>1).map(([i,fs])=>`${cfg.labels?.['b'+i]||(std?_SN[i]:'')||'鈕 '+i}：${fs.map(f=>FN_TEXT[f]).join('＋')}`);
+  return L.length?`<p class="sub" style="text-align:center;margin:4px 0 0;color:#fde68a">⚠ 同一顆鈕指定了兩個功能，按一下會同時觸發：${L.join('；')}。到「搖桿設定」把其中一個換到別顆。</p>`:'';
+}
 export function buildDiagram(host,{shape,gp,cfg,edit}){
   _camLk=gp?camLocked(gp):false;   // 視角鎖住：圖上的「視角」加 🔒
   if(cfg&&cfg.look&&!edit){   // 搖桿精靈第 8 步畫的外觀：照實體位置、零件旁直接寫功能
     const look=cfg.look, have=new Set(look.parts.flatMap(p=>[p.fn,p.flyFn]).filter(Boolean)), miss=Object.keys(DEF_BTN).filter(f=>!have.has(f));
     _uid++;
     host.innerHTML=uniq(`<svg viewBox="0 0 900 600" style="width:100%;max-width:620px;display:block;margin:0 auto;font-family:inherit">${lookSvg(look,{tags:false,lockCam:_camLk})}</svg>
-      ${miss.length?`<p class="sub" style="text-align:center;margin:2px 0 0">這支搖桿沒有指派：${miss.map(f=>FN_TEXT[f]).join('、')} → 用鍵盤按</p>`:''}${LOCK_P()}`);
+      ${miss.length?`<p class="sub" style="text-align:center;margin:2px 0 0">這支搖桿沒有指派：${miss.map(f=>FN_TEXT[f]).join('、')} → 用鍵盤按</p>`:''}${DUP_P(cfg,gp)}${LOCK_P()}`);
     return { update(gp2){ if(gp2)liveLook(host,look,gp2); } };
   }
   const map=fnMap(cfg), std=gp&&gp.mapping==='standard';
@@ -151,7 +160,7 @@ export function buildDiagram(host,{shape,gp,cfg,edit}){
   _uid++;
   host.innerHTML=uniq(`<svg viewBox="0 0 520 300" style="width:100%;max-width:560px;display:block;margin:0 auto;font-family:inherit">${S.join('')}</svg>
     <p class="sub" style="text-align:center;margin:4px 0 0">左桿：${capL}　｜　右桿：${capR}${fnBased&&shape!=='rc'?'':''}${shape==='rc'?'（以美國手顯示）':''}</p>
-    ${miss.length?`<p class="sub" style="text-align:center;margin:2px 0 0">這支搖桿沒有指派：${miss.map(f=>FN_LABEL[f]).join('、')} → 用鍵盤按</p>`:''}${LOCK_P()}`);
+    ${miss.length?`<p class="sub" style="text-align:center;margin:2px 0 0">這支搖桿沒有指派：${miss.map(f=>FN_LABEL[f]).join('、')} → 用鍵盤按</p>`:''}${DUP_P(cfg,gp)}${LOCK_P()}`);
   const q=s=>host.querySelector(s);
   const dot=(id,x,y)=>{ const d=q('#dot'+id); if(!d)return; const r=+d.dataset.r;
     d.setAttribute('cx',+d.dataset.cx+Math.max(-1,Math.min(1,x))*r); d.setAttribute('cy',+d.dataset.cy-Math.max(-1,Math.min(1,y))*r); };

@@ -58,6 +58,13 @@
 <div id="split-dividers"></div>
 <div id="split-labels"></div>
 <div id="group-toast"></div>
+<style>
+/* 2026-12-04 老師：2 人以上時上面兩塊比分疊在一起 → 有競技場計分板（非經典畫質）就只留計分板；
+   單人用的「DRONE INFO」和搖桿示意在分割畫面沒有意義，也藏起來；最上排畫面的席位標籤往下移，不壓到計分板 */
+body.nd-arena-hud.nd-multi #topbar{display:none!important;}
+body.nd-multi #ar-panel,body.nd-multi #ar-sticks{display:none!important;}
+body.nd-arena-hud.nd-multi #split-labels .plabel.top{margin-top:62px;}
+</style>
 <div id="topbar"><div class="pill" id="topbar-text">—</div></div>
 <div id="seatchips"></div>
 <div id="goal-ov"><div id="goal-word">GOAL!</div><div id="goal-sub"></div></div>
@@ -69,7 +76,7 @@ import { HUD, DENSITY_LABELS, attachTouchSeat } from '../core/hud.js';
 import { UI } from '../core/ui.js';
 import { renderSplit } from '../core/camera.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
-import '../core/soccer-arena.js';   // 2026-10-11 足球場畫面升級（競技場外觀＋畫質選擇；物理規則不動）
+import { setBoard } from '../core/soccer-arena.js';
 import { Replay } from '../core/replay.js';   // 2026-12-02 多人對打也能回放最近 15 秒
 import { FIELD, TA, SOCCER_SEATS, SoccerDrone, buildSoccerField,
          resolveCollisions, checkGoal, ownRingJudge, SOCCER_FEEL } from '../core/systems/soccer.js';
@@ -98,6 +105,7 @@ if(!seatsValid) location.href='../pages/pairing.html?activity='+ACT;
 function boot(){
 const humanIdx=seatList.map((s,i)=>s.controller?.type!=='ai'?i:null).filter(i=>i!==null);
 const humanCount=humanIdx.length;
+if(humanCount===0)globalThis.__ndNoIdle=true;   // 2026-12-04 全 AI 觀賽不要閒置回首頁
 const refIdx=humanIdx[0]??0;   // AI ctx.player 參考對象；全 AI 時退回席0（觀賽模式）
 /* 多人分割畫面（humanCount>=2）時，觸控席位要各自綁定 input.touchSeat(i)（見 core/input.js
    playerFor 的 touch 分支），才不會兩支觸控互相干擾；單人模式（humanCount<=1）維持原樣
@@ -139,7 +147,7 @@ const _gpPrev={};
    單人視角設計，split-screen/共用俯視不適合套用同一份 minimap/telemetry）。 ── */
 const hud = humanCount<=1 ? new HUD(LEVEL.hud||{minimap:true,telemetry:true,gpbar:true}) : null;
 if(humanCount!==1){
-  document.getElementById('topbar').style.display='flex';
+  document.getElementById('topbar').style.display='flex'; document.body.classList.add('nd-multi');
   document.getElementById('seatchips').style.display='flex';
   document.getElementById('seatchips').innerHTML=seatList.map((s,i)=>
     `<span class="${s.controller?.type!=='ai'?'human':''}">${i+1}.${SOCCER_SEATS[i].role==='striker'?'前鋒':SOCCER_SEATS[i].role==='support'?'中場':'後衛'}${
@@ -278,6 +286,7 @@ function renderPaneLabels(){
   wrap.innerHTML='';
   const add=(rect,text)=>{ const d=document.createElement('div'); d.className='plabel';
     d.style.left=(rect.x*100)+'%'; d.style.top=((1-rect.y-rect.h)*100)+'%'; // rect.y 是由畫面底部起算（WebGL viewport 慣例），換算成 CSS 由頂部起算
+    if(rect.y+rect.h>=0.999)d.classList.add('top');
     d.textContent=text; wrap.appendChild(d); };
   if(groupCamMode==='quad'&&groupBuilt){
     groupBuilt.panes.forEach(p=>{
@@ -567,6 +576,7 @@ engine.start((dt,simStarted)=>{
   } else {
     document.getElementById('topbar-text').innerHTML=
       `第 ${curSet} 節　<b>${setGoals.A} : ${setGoals.B}</b>　剩 ${Math.max(0,Math.ceil(setTimer))} 秒`;
+    setBoard({a:setGoals.A,b:setGoals.B,t:engine.simStarted?setTimer:null,set:curSet});   // 2026-12-04 競技場計分板也顯示正確比分；有計分板時上面的比分列藏起來（CSS）
   }
 });
 

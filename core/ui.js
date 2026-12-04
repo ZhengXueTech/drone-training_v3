@@ -8,7 +8,9 @@ import { showKeys, keysVisible } from './keys-overlay.js';
 import { rewriteButtons, patchBackLinks } from './nav-flow.js';
 import { getHand, toggleHand, handLabel } from './hand.js';   // 2026-10-10 暫停選單切換美國手／日本手
 import { siteTheme } from './v3-site.js';   // v3：關卡面板跟著主題換樣式
-import { sfx } from './audio.js';   // 2026-11-29 暫停選單統一有「音效」開關
+import { sfx } from './audio.js';
+import { openReport } from './report-issue.js';   // 2026-12-04 暫停選單「🐞 回報問題」（載入時就開始記錯誤）
+import './idle-home.js';   // 2026-12-04 展場：沒人操作 60 秒自動回首頁   // 2026-11-29 暫停選單統一有「音效」開關
 import { YawHold } from './gp-hold.js';                          // 2026-10-06 左搖桿左右推住＝確認／返回（沒有 A、B 鍵的遙控器用）   // 2026-10-05 關卡動線（離開回原分頁、下一關）
 
 'use strict';
@@ -57,6 +59,7 @@ const CSS=`
 .nd-panel .np-go > button{font-size:18px;padding:12px 46px;min-height:52px;background:#00eeff;color:#04202c;font-weight:bold;border-color:#00eeff;}
 .nd-panel .btns{margin-top:10px;}
 .nd-panel .btns button{font-size:13px;padding:7px 16px;min-height:38px;}
+body:has(.nd-modal-bg) #nd-gpbar{visibility:hidden;}   /* 2026-12-04 選單開著時底部按鍵提示列不要疊在面板上 */
 @media (max-width:520px){ .nd-panel .np-row{grid-template-columns:1fr;} .nd-panel .np-hint{grid-column:1;} }
 /* 手機橫拿（高度矮）：精簡模式——標題縮小、設定兩欄、按鈕列一排 */
 @media (max-height:520px){ .nd-modal-bg--top:has(.nd-panel){padding-top:4px;} .nd-modal.nd-panel{max-width:96vw;width:96vw;padding:10px 16px;max-height:calc(100vh - 8px);box-sizing:border-box;}
@@ -149,6 +152,8 @@ export class UI{
       const at=buttons.findIndex(b=>navAdded.includes(b.id)||b.id==='b-keys'||b.id==='b-hand'||b.id==='b-audio');
       buttons=at<0?[...buttons,cb]:[...buttons.slice(0,at),cb,...buttons.slice(at)];
     }
+    // 2026-12-04 全站：暫停選單「🐞 回報問題」（放最後，不擠到常用鈕）
+    if(/暫停/.test(title)&&!buttons.some(b=>b.id==='b-report'))buttons=[...buttons,{id:'b-report',label:'🐞 回報問題',onClick:()=>openReport()}];
     if(summary!=null||settings)return this._showPanel({title,html,buttons,align,summary,tags,rules,settings:settings||[],navAdded,keepFocus});
     const bg=document.createElement('div');
     bg.className='nd-modal-bg'+(align==='top'?' nd-modal-bg--top':'');
@@ -189,9 +194,17 @@ export class UI{
     const ui=this;
     settings.forEach(r=>r.options.forEach((o,i)=>{ const el=document.getElementById(`opt-${r.id}-${i}`);
       el&&el.addEventListener('click',()=>ui._pickOpt(r,i)); }));
+    // 2026-12-04 老師：設定太多時（例如足球 3v3 在 720p 螢幕），開賽鈕會蓋住後面幾列 → 放不下才把第 5 列之後收進「更多設定」
+    { const md=bg.querySelector('.nd-panel'), rows=[...bg.querySelectorAll('.np-set > .np-row')];
+      if(md&&rows.length>4&&md.scrollHeight>md.clientHeight+4){
+        const more=document.createElement('details'); more.className='np-rules np-more'; more.id='np-more'; more.dataset.nf='1';
+        more.innerHTML=`<summary>⚙ 更多設定（${rows.length-4} 項，點開調整）</summary>`;
+        rows[3].after(more); rows.slice(4).forEach(r=>more.appendChild(r));
+        more.addEventListener('toggle',()=>{ const f=this._focusBtns[this._focusIdx]; this._keepPanelFocus=f; this.gpSetFocus([f],0); });
+      } }
     this._modal=bg; this._navAdded=navAdded; this._hold.reset();
     this._panel={settings};
-    const order=[...bg.querySelectorAll('[data-nf]')].map(e=>e.id);
+    const order=[...bg.querySelectorAll('[data-nf]')].filter(e=>{ const d=e.parentElement.closest('details'); return !d||d.open; }).map(e=>e.id);
     const start=keepFocus&&order.includes(keepFocus)?keepFocus:(prim?prim.id:order[0]);
     this._focusBtns=[]; this.gpSetFocus(order,Math.max(0,order.indexOf(start)));
     this._keepPanelFocus=keepFocus&&order.includes(keepFocus)?keepFocus:null;
@@ -218,7 +231,7 @@ export class UI{
     this._focusBtns.forEach(id=>document.getElementById(id)?.classList.remove('gp-focus'));
     // 統一開始畫面：焦點清單永遠是畫面上全部可選的項目（設定列＋按鈕）；關卡指定的那顆當起點
     if(this._panel&&this._modal&&ids.length){
-      const order=[...this._modal.querySelectorAll('[data-nf]')].map(e=>e.id);
+      const order=[...this._modal.querySelectorAll('[data-nf]')].filter(e=>{ const d=e.parentElement.closest('details'); return !d||d.open; }).map(e=>e.id);
       let cur=this._keepPanelFocus||ids[idx]; this._keepPanelFocus=null;
       ids=order; idx=Math.max(0,order.indexOf(cur));
     }
@@ -241,7 +254,7 @@ export class UI{
     if(!this._focusBtns.length)return;
     try{ sessionStorage.setItem('nd.gp.carry',String(Date.now())); }catch{}   // 見 input.js gpCarryMark：換頁後還按著的確認鍵不算新的一下
     { const fid=this._focusBtns[this._focusIdx]; if(this._panel&&fid&&fid.startsWith('row-')){ this._rowStep(fid,1); return; }
-      if(this._panel&&fid==='np-rules'){ const d=document.getElementById('np-rules'); if(d)d.open=!d.open; return; } }
+      if(this._panel&&(fid==='np-rules'||fid==='np-more')){ const d=document.getElementById(fid); if(d)d.open=!d.open; return; } }
     document.getElementById(this._focusBtns[this._focusIdx])?.click();
   }
   /* 每幀（modal 開啟時）：把 pollMenu 事件轉為焦點移動 */
@@ -270,7 +283,7 @@ export class UI{
     this._comboTick(dt||0.016);
     if(!this._modal)return;
     const m=this.input.pollMenu(dt);
-    if(keysVisible()||document.getElementById('ndx-ov'))return;      // 離線 EXE 的「程式設定」開著也不動；按鍵圖開著時選單不動（還是要輪詢，按鍵的前一幀狀態才不會過期）
+    if(keysVisible()||document.getElementById('ndx-ov')||document.getElementById('nd-rep'))return;      // 離線 EXE 的「程式設定」開著也不動；按鍵圖開著時選單不動（還是要輪詢，按鍵的前一幀狀態才不會過期）
     const fid=this._focusBtns[this._focusIdx];
     if(this._panel&&fid&&fid.startsWith('row-')){   // 統一開始畫面：設定列上左右＝換選項、上下＝換列、A＝下一個選項
       if(m.x)this._rowStep(fid,m.x>0?1:-1);
@@ -279,7 +292,7 @@ export class UI{
     }else{
     if(m.y>0||m.x>0)this.gpNav(1);
     if(m.y<0||m.x<0)this.gpNav(-1);
-    if(m.confirm){ if(this._panel&&fid==='np-rules'){ const d=document.getElementById('np-rules'); if(d)d.open=!d.open; } else this.gpConfirm(); }
+    if(m.confirm){ if(this._panel&&(fid==='np-rules'||fid==='np-more')){ const d=document.getElementById(fid); if(d)d.open=!d.open; } else this.gpConfirm(); }
     }
     // 左搖桿（偏航）往右推住＝確認、往左推住＝返回（跟按 B 一樣送出 Esc）。要先回中才計時，暫停當下手還推著不會誤觸
     try{ const gp=this.input.gamepads&&this.input.gamepads()[0];

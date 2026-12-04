@@ -132,6 +132,17 @@
   .stage .cgrid{grid-template-columns:1fr}
   .stage{display:flex;flex-direction:column;gap:8px} .stage h3{margin:0;font-size:15px;color:#60a5fa;letter-spacing:1px}
   @media (max-width:760px){ .modes{grid-template-columns:1fr 1fr 1fr} .reset{grid-column:1/-1;justify-self:end} .mode{flex-direction:column;text-align:center;gap:4px;padding:10px} .mode small{display:none} }
+/* 2026-12-04 狀態列＋最新消息列；標題區加半透明底，背景光環飛過時字不會被擋 */
+.v3-strips{max-width:1180px;margin:-6px auto 0;padding:0 24px;display:flex;flex-direction:column;gap:6px;position:relative;z-index:2;}
+.v3-strip,.v3-news{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:14px;line-height:1.5;padding:6px 14px;border-radius:10px;background:rgba(11,27,51,.72);border:1px solid var(--line);color:var(--sub);}
+.v3-strip a,.v3-news{text-decoration:none;}
+.v3-strip a{color:var(--ink);} .v3-strip a:hover{color:var(--acc);}
+.v3-strip a.warn{color:var(--acc2);}
+.v3-strip .sep{opacity:.45;}
+.v3-news{color:var(--ink);} .v3-news b{color:var(--acc);margin-right:6px;} .v3-news:hover{border-color:var(--acc);}
+.v3-hero{position:relative;z-index:2;}
+.v3-hero h1,.v3-hero p{background:rgba(11,27,51,.62);border-radius:14px;padding:4px 18px;}
+body.site-dusk .v3-strip,body.site-dusk .v3-news,body.site-dusk .v3-hero h1,body.site-dusk .v3-hero p{background:rgba(29,18,56,.68);}
 </style>
 </head>
 <body>
@@ -145,6 +156,11 @@
     <a href="pages/about.html">關於</a>
   </nav>
 </header>
+<!-- 2026-12-04 老師：兩條細窄資訊列（狀態列＋最新消息列） -->
+<div class="v3-strips">
+  <div class="v3-strip" id="strip"><a id="st-gp" href="pages/controller-wizard.html">🎮 偵測搖桿中…</a><span class="sep">｜</span><span id="st-snd">🔇 音效 關</span><span class="sep">｜</span><a id="st-ver" href="pages/about.html#changelog">版本 …</a></div>
+  <a class="v3-news" id="news" href="pages/about.html#changelog" hidden></a>
+</div>
 
 <section class="v3-hero">
   <h1>今天，換你當飛行員</h1>
@@ -359,10 +375,28 @@ function themeLabel(){ const t=siteTheme(); $('b-theme').textContent='🎨 '+(SI
 $('b-theme').addEventListener('click',()=>{ const order=['neon','dusk','off']; const t=siteTheme(); setSiteTheme(order[(order.indexOf(t)+1)%order.length]); themeLabel(); });
 themeLabel();
 
+/* 2026-12-04 狀態列：搖桿／音效／版本；最新消息列：data/version.json 最新一筆；有新版跳提示 */
+import('./core/version.js').then(async v=>{
+  $('st-ver').textContent='版本 '+v.VERSION_LABEL;
+  const info=await v.versionInfo('./'); const last=info?.log?.[0];
+  if(last){ const n=$('news'); n.innerHTML=`<b>🆕 ${last.v} 更新</b>${last.items.slice(0,3).join('、')}${last.items.length>3?'…':''}　<span style="color:var(--acc)">看全部 →</span>`; n.hidden=false; }
+  v.checkUpdate('./');
+}).catch(()=>{});
+function gpPretty(id){ const s=String(id||'');
+  if(/xbox|xinput|045e/i.test(s))return 'Xbox 手把'; if(/dualsense|dualshock|054c|playstation/i.test(s))return 'PS 手把';
+  if(/057e|nintendo|switch|pro controller/i.test(s))return 'Switch 手把'; if(/betafpv|0483.*572b/i.test(s))return 'BETAFPV 遙控器';
+  if(/radiomaster|opentx|edgetx|frsky|jumper/i.test(s))return '遙控器';
+  return (s.split('(')[0].trim()||'搖桿').slice(0,28); }
+function stripGp(){ let pads=[]; try{ pads=[...(navigator.getGamepads?.()||[])].filter(Boolean); }catch{}
+  const a=$('st-gp');
+  if(pads.length){ a.textContent='🎮 已連上：'+pads.map(p=>gpPretty(p.id)).join('、')+'（搖桿設定）'; a.classList.remove('warn'); }
+  else{ a.textContent='🎮 沒偵測到搖桿：接上後按任一鍵；鍵盤、觸控也能飛'; a.classList.add('warn'); } }
+addEventListener('gamepadconnected',stripGp); addEventListener('gamepaddisconnected',stripGp); setInterval(stripGp,1500); stripGp();
+
 /* 音樂與音效：一顆開關（整台電腦記住，預設關）；首頁開著時播背景音樂 */
 import('./core/audio.js').then(async({sfx})=>{
   const mu=await import('./core/home-music.js');
-  const lab=()=>{ $('b-snd').textContent=sfx.enabled?(mu.musicPlaying()?'🔊 ♪ '+mu.musicTrackName():'🔊 音樂'):'🔇 音樂'; };   // 11-30 四首輪流：播放中顯示曲名
+  const lab=()=>{ $('st-snd').textContent=sfx.enabled?'🔊 音效 開':'🔇 音效 關'; $('b-snd').textContent=sfx.enabled?(mu.musicPlaying()?'🔊 ♪ '+mu.musicTrackName():'🔊 音樂'):'🔇 音樂'; };   // 11-30 四首輪流：播放中顯示曲名
   setInterval(lab,2000);
   $('b-snd').addEventListener('click',()=>{ sfx.toggle(); lab(); if(sfx.enabled){ sfx.play('click'); mu.musicStart(); } else mu.musicStop(); });
   lab(); mu.musicAuto();

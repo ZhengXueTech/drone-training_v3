@@ -307,6 +307,7 @@ function showMatchEnd(goldenWinner){
 
 /* ── 起飛信號（FAI B.8.2：信號前離地＝搶飛，判對方點球） ── */
 const launchOv=document.getElementById('launch-ov'), launchNum=document.getElementById('launch-num');
+let _lastLaunchN=null;
 function startLaunch(){
   phase='launch'; launchT=3.99; falseStarted=false;
   drones.forEach(d=>{d.pos.y=F.BR+.02;d.vel.set(0,0,0);d.mesh.position.copy(d.pos);});
@@ -323,12 +324,13 @@ function updateLaunch(dt){
   }
   launchT-=dt;
   const n=Math.ceil(launchT);
+  if(n!==_lastLaunchN){ _lastLaunchN=n; if(n>0)sfx.play('beep'); }   // 2026-12-04 起飛信號倒數嗶聲（跟競速同一組音效）
   launchNum.textContent=n>0?n:'起飛！';
   if(launchT<=0){
     launchOv.style.display='none';
     phase='playing';
     hud.toast(golden?'黃金進球——先進球者勝！':'起飛！','ok');
-    sfx.play('click');
+    sfx.play('go'); _lastLaunchN=null;
   }
 }
 

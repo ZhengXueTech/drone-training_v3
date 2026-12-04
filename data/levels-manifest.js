@@ -17,7 +17,7 @@
    t01/t02，並把 index.html 改成動態由本表產生卡片（見下方修復說明）。
    ============================================================ */
 export const LEVELS=[
-  { id:'sandbox', title:'Phase 0 訓練場（沙盒）', part:'DEV',
+  { id:'sandbox', title:'訓練場（自由練習）', part:'DEV',
     file:'levels/template.html',
     modes:['solo'], maxSeats:1,
     hud:{battery:true,wind:true,minimap:true,telemetry:true,gpbar:true,attitude:true},

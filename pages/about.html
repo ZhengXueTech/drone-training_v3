@@ -9,30 +9,36 @@
      about.html — 關於本模擬器與授權條款（2026-10-08）
      newdrone 無人機飛行模擬器 © 2026 何政學（新北市立中正國民中學）
      授權：CC BY-NC-SA 4.0（見根目錄 LICENSE.md）
-     純靜態頁，不 import 任何模組，沒有網路也能開。
+     2026-12-04 起改用 v3 外觀，並載入版本、回報問題、閒置設定三個小模組（離線也能用）。
      ============================================================ -->
+<link rel="stylesheet" href="../core/v3-site.css">
 <style>
-  body{margin:0;background:#0a0f1a;color:#cfefff;font-family:'Share Tech Mono','Consolas','Microsoft JhengHei',monospace;
-    min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:40px 16px;box-sizing:border-box;}
-  .wrap{width:100%;max-width:680px;}
-  .back a{color:#7aa3b8;text-decoration:none;font-size:12px;}
-  .back a:hover{color:#00eeff;}
-  h1{font-size:24px;color:#00eeff;letter-spacing:3px;margin:14px 0 4px;}
-  h2{font-size:15px;color:#facc15;margin:22px 0 6px;}
-  p,li{font-size:13px;line-height:1.8;color:#cfefff;}
-  p.sub{font-size:12px;color:#7aa3b8;margin:0 0 14px;}
-  ul{margin:4px 0;padding-left:20px;}
-  a{color:#00eeff;}
-  .box{background:#0b1626;border:1px solid rgba(0,238,255,.35);border-radius:10px;padding:14px 18px;margin:12px 0;}
-  .cc{display:inline-block;border:1px solid #cfefff;border-radius:6px;padding:4px 12px;font-size:15px;letter-spacing:2px;color:#fff;font-weight:bold;}
-  b{color:#fff;}
+  /* 2026-12-04 換成 v3 外觀（跟首頁同一套顏色與字型） */
+  .wrap{max-width:820px;margin:0 auto;padding:0 24px 40px;}
+  h1{font-size:30px;margin:8px 0 4px;font-weight:900;}
+  h2{font-size:19px;color:var(--ink);margin:30px 0 8px;}
+  p,li{font-size:15px;line-height:1.8;color:var(--ink);}
+  p.sub{font-size:14px;color:var(--sub);margin:0 0 14px;}
+  ul,ol{margin:4px 0;padding-left:22px;}
+  .box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 20px;margin:12px 0;}
+  .cc{display:inline-block;border:1px solid var(--ink);border-radius:8px;padding:4px 12px;font-size:15px;letter-spacing:2px;font-weight:bold;}
+  b{color:var(--ink);}
+  code{background:var(--card2);padding:1px 6px;border-radius:6px;}
+  .log h3{font-size:16px;margin:12px 0 2px;color:var(--acc);}
+  .log h3 small{color:var(--sub);font-weight:400;margin-left:8px;}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0;}
+  .tog{font:inherit;font-weight:700;padding:10px 16px;border-radius:12px;border:2px solid var(--line);background:none;color:var(--ink);cursor:pointer;}
+  .tog.on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc);}
 </style>
 </head>
 <body>
+<header class="v3-top">
+  <a class="v3-brand" href="../index.html"><span class="v3-logo"></span>NEWDRONE <small style="font-weight:500;font-size:13px;color:var(--sub);letter-spacing:0">v3</small></a>
+  <nav aria-label="主選單"><a href="../index.html" id="b-back">← 回首頁</a><a href="controller-wizard.html">搖桿設定</a></nav>
+</header>
 <div class="wrap">
-  <div class="back"><a href="../index.html" id="b-back">← 回首頁</a></div>
   <h1>關於本模擬器</h1>
-  <p class="sub">newdrone 無人機飛行模擬器</p>
+  <p class="sub">NEWDRONE 無人機飛行模擬器｜版本 <span id="ver">…</span></p>
 
   <div class="box">
     <p style="margin:0">開發：<b id="about-author">新北市立中正國民中學 何政學教師</b><br>
@@ -57,6 +63,23 @@
     f.setAttribute('allow','accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture'); f.allowFullscreen=true;
     f.style.cssText='position:absolute;inset:0;width:100%;height:100%;border:0'; box.appendChild(f); box.style.display='block'; })();</script>
 
+
+  <h2 id="changelog">版本與更新紀錄</h2>
+  <div class="box log" id="log"><p class="sub" style="margin:0">讀取中…（離線也看得到，資料在 data/version.json）</p></div>
+
+  <h2 id="help">遇到問題</h2>
+  <div class="box">
+    <p style="margin:0 0 6px">畫面怪怪的、按鍵沒反應：先按「手動更新」，把這台電腦存的舊檔換掉。還是不行就按「回報問題」，把存下來的檔案傳給老師。</p>
+    <div class="row"><button class="tog" id="b-upd">🔄 手動更新（清掉舊檔）</button><button class="tog" id="b-rep">🐞 回報問題</button></div>
+    <p class="sub" style="margin:0">關卡裡也可以回報：暫停選單最下面的「🐞 回報問題」會一起存下當時的畫面。</p>
+  </div>
+
+  <h2 id="device">這台電腦的設定</h2>
+  <div class="box">
+    <p style="margin:0">展場用：60 秒沒人操作，關卡會自動回首頁（50 秒時會先倒數提醒）。上課時如果不想被跳回首頁，可以關掉。</p>
+    <div class="row"><button class="tog" id="b-idle"></button></div>
+  </div>
+
   <h2>授權條款</h2>
   <p><span class="cc">CC BY-NC-SA 4.0</span></p>
   <p>本作品採用<b>創用 CC「姓名標示─非商業性─相同方式分享」4.0 國際 授權條款</b>釋出。
@@ -67,7 +90,7 @@
     <li>學校、老師、學生、社團與一般民眾，免費用於教學、研習、體驗活動與個人練習。</li>
     <li>複製、分享給其他人，或修改成適合自己班級的版本。</li>
   </ul>
-  <p>📮 <b>歡迎來信告知使用</b>：如果你的學校、社團或活動用了這套模擬器，或有建議、發現問題，歡迎寫信到 <a href="mailto:vvv9509@gmail.com" style="color:#22d3ee">vvv9509@gmail.com</a>，讓作者知道它幫上了誰的忙（不是必要條件，用之前不用先問）。商業使用的書面同意也請寫到這個信箱。</p>
+  <p>📮 <b>歡迎來信告知使用</b>：如果你的學校、社團或活動用了這套模擬器，或有建議、發現問題，歡迎寫信到 <a href="mailto:vvv9509@gmail.com">vvv9509@gmail.com</a>，讓作者知道它幫上了誰的忙（不是必要條件，用之前不用先問）。商業使用的書面同意也請寫到這個信箱。</p>
 
   <h2>請遵守</h2>
   <ul>
@@ -94,5 +117,24 @@
 
   <p class="sub" style="margin-top:22px">本模擬器為教學輔助工具，依現狀提供，不能取代實機飛行訓練與相關法規要求。</p>
 </div>
+<script type="module">
+import { VERSION_LABEL, versionInfo, forceUpdate, checkUpdate } from '../core/version.js';
+import { openReport } from '../core/report-issue.js';
+import { idleHomeOn, setIdleHome } from '../core/idle-home.js';
+import { applySiteTheme } from '../core/v3-site.js';
+applySiteTheme();
+const $=id=>document.getElementById(id);
+$('ver').textContent=VERSION_LABEL;
+versionInfo('../').then(info=>{
+  const L=info?.log||[]; if(!L.length){ $('log').innerHTML='<p class="sub" style="margin:0">讀不到更新紀錄。</p>'; return; }
+  $('log').innerHTML=L.map(e=>`<h3>${e.v}<small>${e.date}</small></h3><ul>${e.items.map(t=>`<li>${t}</li>`).join('')}</ul>`).join('');
+  if(location.hash==='#changelog')$('changelog').scrollIntoView();
+});
+checkUpdate('../');
+$('b-upd').onclick=()=>{ $('b-upd').textContent='更新中…'; forceUpdate(); };
+$('b-rep').onclick=()=>openReport();
+const idleLab=()=>{ const on=idleHomeOn(); $('b-idle').textContent='閒置自動回首頁：'+(on?'開':'關'); $('b-idle').classList.toggle('on',on); };
+$('b-idle').onclick=()=>{ setIdleHome(!idleHomeOn()); idleLab(); }; idleLab();
+</script>
 </body>
 </html>
