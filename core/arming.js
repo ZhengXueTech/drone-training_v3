@@ -215,6 +215,12 @@ export const armHub={
     const phone=innerWidth<700||innerHeight<500, big=(count()<BIG_N||this.many)&&!(phone&&!this.many), s=wait[0], m=s.m, gest=act.some(x=>x.gesturing);
     const key=[big,m,gest,s._yFree,s.kbCode,act.map(x=>x.label+(x.armed?1:0)).join('')].join('|');
     this._el.style.display='block';
+    // 2026-12-04 訓練關左上的狀態框（電池／藥量）會被面板蓋住 → 面板放到狀態框下面（只在寬畫面；手機版另有位置）
+    { const now=performance.now(); if(!(this._posT>now-400)){ this._posT=now;
+      let top=''; if(innerWidth>700){ let b=0; for(const id of ['nd-status','ar-panel']){ const st=document.getElementById(id);   // 足球場的 DRONE INFO 也避開
+          if(st&&st.offsetWidth&&getComputedStyle(st).display!=='none'){ const r=st.getBoundingClientRect(); if(r.left<360&&r.bottom>56&&r.top<200)b=Math.max(b,r.bottom); } }
+        if(b)top=Math.round(b+8)+'px'; }
+      if(this._el.style.top!==top)this._el.style.top=top; } }
     if(this._key===key){ const b=this._el.querySelector('.bar i'); if(b)b.style.width=Math.round(Math.max(...act.map(x=>x._spin))*100)+'%';
       if(this._diag&&s._gpRef){ try{ this._diag.update(s._gpRef,this.input,s._cfg); }catch{} } return; }
     this._key=key; this._el.className=big?'':'small';
