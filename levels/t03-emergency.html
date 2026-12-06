@@ -67,7 +67,7 @@ import { UI } from '../core/ui.js';
 import { startPanel } from '../core/start-panel.js';   // 2026-10-11 統一開始畫面
 import { Guide } from '../core/guide.js';
 import { buildBasicField, makeRing } from '../core/world.js';
-import { buildDroneStyle, droneStyleGet, droneStyleSet, DRONE_STYLES } from '../core/drone-styles.js';
+import { buildDroneStyle, buildPlayerBall, droneStyleGet, droneStyleSet, DRONE_STYLES } from '../core/drone-styles.js';
 import { checkRingPass } from '../core/systems/scoring.js';
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
@@ -99,7 +99,7 @@ let styleIdx=Math.max(0,DRONE_STYLES.findIndex(s=>s.code===(droneStyleGet()||'tr
 let mesh=null;
 function rebuildMesh(){
   if(mesh)engine.scene.remove(mesh);
-  const inner=buildDroneStyle(DRONE_STYLES[styleIdx].code,{tint:teamTint});
+  const inner=buildPlayerBall({tint:teamTint});
   inner.castShadow=true;
   mesh=new THREE.Group(); mesh.add(inner);
   Object.assign(mesh.userData,inner.userData);
@@ -323,7 +323,7 @@ document.getElementById('kill-btn').addEventListener('pointerdown',e=>{e.prevent
 /* ── Intro／暫停／結算 ── */
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false;
-  startPanel(ui,{levelId:'t03',style:{get:()=>styleIdx,set:i=>{ styleIdx=i; droneStyleSet(DRONE_STYLES[i].code); rebuildMesh(); }},
+  startPanel(ui,{myBall:true,levelId:'t03',style:{get:()=>styleIdx,set:i=>{ styleIdx=i; droneStyleSet(DRONE_STYLES[i].code); rebuildMesh(); }},
     title:'🛡️ 緊急處置教學',
     summary:'練三種危急狀況：<b>緊急停止</b>、<b>訊號失靈</b>、<b>被擦撞失控</b>，學會冷靜處理。',
     tags:['① Kill Switch','② 訊號失靈','③ 擦撞失控'],

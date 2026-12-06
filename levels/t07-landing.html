@@ -41,7 +41,7 @@ import { UI } from '../core/ui.js';
 import { startPanel } from '../core/start-panel.js';   // 2026-10-11 統一開始畫面
 import { Guide } from '../core/guide.js';
 import { buildBasicField } from '../core/world.js';
-import { buildDroneStyle, droneStyleGet, droneStyleSet, DRONE_STYLES } from '../core/drone-styles.js';
+import { buildDroneStyle, buildPlayerBall, droneStyleGet, droneStyleSet, DRONE_STYLES } from '../core/drone-styles.js';
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
 import { getLevel } from '../data/levels-manifest.js';
@@ -76,7 +76,7 @@ let styleIdx=Math.max(0,DRONE_STYLES.findIndex(s=>s.code===(droneStyleGet()||'tr
 let mesh=null;
 function rebuildMesh(){
   if(mesh)engine.scene.remove(mesh);
-  mesh=buildDroneStyle(DRONE_STYLES[styleIdx].code,{tint:teamTint});
+  mesh=buildPlayerBall({tint:teamTint});
   mesh.castShadow=true;
   engine.scene.add(mesh);
 }
@@ -207,7 +207,7 @@ hud.attachTouch(input);
 /* ── Intro／暫停／結算 ── */
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false;
-  startPanel(ui,{levelId:'t07',ch,style:{get:()=>styleIdx,set:i=>{ styleIdx=i; droneStyleSet(DRONE_STYLES[i].code); rebuildMesh(); }},
+  startPanel(ui,{myBall:true,levelId:'t07',ch,style:{get:()=>styleIdx,set:i=>{ styleIdx=i; droneStyleSet(DRONE_STYLES[i].code); rebuildMesh(); }},
     title:'🎯 精準降落',
     summary:'飛到降落墊正上方<b>慢慢垂直下降</b>，在墊上停 1.5 秒；3 回合，墊子越來越小。',
     tags:['🔵 3 m','🟡 2 m','🔴 1.2 m','⚠ 下降 &gt; 2 m/s＝墜機'],

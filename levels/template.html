@@ -30,7 +30,7 @@ import { HUD, DENSITY_LABELS } from '../core/hud.js';
 import { UI } from '../core/ui.js';
 import { Guide } from '../core/guide.js';
 import { buildBasicField, makeRing, makeHeadingBeacon } from '../core/world.js';
-import { buildDroneStyle, droneStyleGet, droneStyleSet, DRONE_STYLES } from '../core/drone-styles.js';
+import { buildDroneStyle, buildPlayerBall, droneStyleGet, droneStyleSet, DRONE_STYLES } from '../core/drone-styles.js';
 import { WindSystem } from '../core/systems/wind.js';
 import { BatterySystem } from '../core/systems/battery.js';
 import { checkRingPass, ScoreKeeper } from '../core/systems/scoring.js';
@@ -63,7 +63,7 @@ let beaconOn=progress.setting('headingBeacon',true);   // 機頭指示（遠看�
 let mesh=null, beacon=null;
 function rebuildMesh(){
   if(mesh)engine.scene.remove(mesh);
-  mesh=buildDroneStyle(DRONE_STYLES[styleIdx].code,{tint:teamTint});
+  mesh=buildPlayerBall({tint:teamTint});
   mesh.castShadow=true;
   beacon=makeHeadingBeacon();
   beacon.visible=beaconOn;

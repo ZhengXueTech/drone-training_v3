@@ -31,7 +31,7 @@ import { UI } from '../core/ui.js';
 import { startPanel } from '../core/start-panel.js';   // 2026-10-11 統一開始畫面
 import { Guide } from '../core/guide.js';
 import { buildBasicField, makeRing, makeCompassLandmarks } from '../core/world.js';
-import { buildDroneStyle, droneStyleGet, droneStyleSet, DRONE_STYLES } from '../core/drone-styles.js';
+import { buildDroneStyle, buildPlayerBall, droneStyleGet, droneStyleSet, DRONE_STYLES } from '../core/drone-styles.js';
 import { WindSystem } from '../core/systems/wind.js';
 import { BatterySystem } from '../core/systems/battery.js';
 import { checkRingPass } from '../core/systems/scoring.js';
@@ -69,7 +69,7 @@ let styleIdx=Math.max(0,DRONE_STYLES.findIndex(s=>s.code===(droneStyleGet()||'tr
 let mesh=null;
 function rebuildMesh(){
   if(mesh)engine.scene.remove(mesh);
-  mesh=buildDroneStyle(DRONE_STYLES[styleIdx].code,{tint:teamTint});
+  mesh=buildPlayerBall({tint:teamTint});
   mesh.castShadow=true;
   engine.scene.add(mesh);
 }
@@ -240,7 +240,7 @@ hud.attachTouch(input);
 /* ── Intro／暫停／結算 ── */
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false;
-  startPanel(ui,{levelId:'t04',style:{get:()=>styleIdx,set:i=>{ styleIdx=i; droneStyleSet(DRONE_STYLES[i].code); rebuildMesh(); }},
+  startPanel(ui,{myBall:true,levelId:'t04',style:{get:()=>styleIdx,set:i=>{ styleIdx=i; droneStyleSet(DRONE_STYLES[i].code); rebuildMesh(); }},
     title:'⚠️ 飛行風險與環境應對',
     summary:'閃障礙、半路換電池飛到終點；再頂著<b>陣風</b>依序穿過檢查點。',
     tags:['① 墜機後果與換電池','② 陣風干擾'],

@@ -542,6 +542,9 @@ export function buildSceneDrone(code,opts={}){
 }
 /* 我的球機（不管關卡原本是什麼樣式） */
 export function buildMyBall(opts={}){ return v3Ball('trainer-orb',{...opts,scale:opts.scale??1}); }
+/* 2026-12-06 老師實測：訓練場、自由飛行、訓練線 t02～t11 被 11-28 的「任務系預設情境機」規則波及，
+   變成顯示 v2 存下的舊機型（例如紫色防守機），換球框沒反應。→ 這些關卡一律用「我的球機」（尊重機體視覺大小設定）。 */
+export function buildPlayerBall(opts={}){ return v3Ball('trainer-orb',opts); }
 
 export function droneStyleGet(slot){
   try{

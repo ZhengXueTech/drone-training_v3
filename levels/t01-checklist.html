@@ -75,7 +75,7 @@
   button.ready.magenta{color:var(--nd-magenta);border-color:rgba(217,70,239,.5);}
   button.ready.magenta:hover{background:#3a1550;}
   button.ready.amber{color:var(--nd-yellow);border-color:rgba(250,204,21,.5);background:#241a05;}
-  button.gp-focus{outline:2px solid rgba(255,255,255,.85);outline-offset:2px;}
+  button.gp-focus,a.btn.gp-focus{outline:2px solid rgba(255,255,255,.85);outline-offset:2px;}
 
   .resultbox{text-align:center;}
   .resultbox .big{font-size:34px;margin-bottom:6px;}
@@ -100,7 +100,7 @@
       <div class="toplabel">newdrone · Pilot Training T01</div>
       <h1>🛫 第一關 地面安全教育</h1>
     </div>
-    <a class="btn" href="../index.html">← 返回入口</a>
+    <a class="btn" id="btn-home" href="../index.html">← 返回入口</a>
   </div>
   <div class="ptrack"><div class="pfill" id="ov-fill"></div></div>
   <div class="ptext" id="ov-text">總進度 0 / 2</div>
@@ -140,7 +140,7 @@
     <p>你已具備飛行前的基本安全觀念。回到入口即可挑選下一關繼續訓練。</p>
     <div class="navrow">
       <button id="btn-restart" class="ready">重新練習本階段</button>
-      <a href="../index.html" class="btn" style="text-align:center;">🏠 返回入口</a>
+      <a href="../index.html" id="btn-home2" class="btn" style="text-align:center;">🏠 返回入口</a>
     </div>
   </div>
 
@@ -226,7 +226,7 @@ let gpIds = [];
 function esc(s){ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
 /* ── 檢查清單 ── */
-function renderChecklist(){
+function renderChecklist(keepIdx=0){
   const list = document.getElementById('chk-list');
   list.innerHTML = checklistItems.map((it,i) => {
     const done = checkedSet.has(it.id);
@@ -242,17 +242,24 @@ function renderChecklist(){
     el.addEventListener('keydown', e => { if(e.code==='Enter'||e.code==='Space'){ e.preventDefault(); toggleCheck(it.id); } });
   });
   document.getElementById('chk-count').textContent = checkedSet.size+' / '+checklistItems.length;
-  refreshGpFocus();
+  syncChkBtn();
+  refreshGpFocus(keepIdx);
 }
-function toggleCheck(id){
-  checkedSet.has(id) ? checkedSet.delete(id) : checkedSet.add(id);
-  sfx.play('click');
-  renderChecklist();
+/* 2026-12-06 老師實測：打勾完成後搖桿移不到「繼續前往測驗」→ 先更新按鈕狀態再排焦點，焦點也留在剛勾的那項 */
+function syncChkBtn(){
   const btn = document.getElementById('btn-chk-next');
   const done = checkedSet.size===checklistItems.length;
   btn.classList.toggle('ready', done);
   btn.textContent = done ? '已完成 · 繼續前往測驗 →' : '完成全部檢查後解鎖測驗';
-  if(done) progress.setSetting(SETTING_CHECKLIST, true);
+  return done;
+}
+function toggleCheck(id){
+  checkedSet.has(id) ? checkedSet.delete(id) : checkedSet.add(id);
+  sfx.play('click');
+  const idx = checklistItems.findIndex(it=>it.id===id);
+  const was = checkedSet.size===checklistItems.length;
+  renderChecklist(was ? checklistItems.length : idx);   // 全部勾完 → 焦點直接跳到「繼續前往測驗」
+  if(syncChkBtn()) progress.setSetting(SETTING_CHECKLIST, true);
   updateOverall();
 }
 document.getElementById('btn-chk-next').addEventListener('click', () => {
@@ -355,17 +362,17 @@ function updateOverall(){
 }
 
 /* ── 搖桿選單導航（沿用 core/ui.js 的 gpSetFocus/gpNav/gpConfirm，不寫第二套邏輯） ── */
-function refreshGpFocus(){
+function refreshGpFocus(idx=0){
   if(gpScreen==='checklist'){
     gpIds = checklistItems.map((_,i)=>'chk-'+i).concat(document.getElementById('btn-chk-next').classList.contains('ready')?['btn-chk-next']:[]);
   } else if(gpScreen==='quiz'){
     gpIds = quizLocked ? ['btn-quiz-next'] : currentQuiz[quizIndex].options.map((_,i)=>'opt-'+i);
   } else if(gpScreen==='pass'){
-    gpIds = ['btn-restart'];
+    gpIds = ['btn-restart','btn-home2'];
   } else if(gpScreen==='fail'){
-    gpIds = ['btn-retry'];
+    gpIds = ['btn-retry','btn-home'];
   } else gpIds = [];
-  ui.gpSetFocus(gpIds,0);
+  ui.gpSetFocus(gpIds,Math.min(idx,Math.max(0,gpIds.length-1)));
 }
 let lastT = performance.now();
 function loop(t){

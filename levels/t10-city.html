@@ -32,7 +32,7 @@ import { startPanel } from '../core/start-panel.js';   // 2026-10-11 統一開�
 import { Challenge } from '../core/challenge.js';   // 2026-10-01 挑戰條件
 import { Guide } from '../core/guide.js';
 import { buildBasicField } from '../core/world.js';
-import { buildDroneStyle, droneStyleGet, droneStyleSet, DRONE_STYLES } from '../core/drone-styles.js';
+import { buildDroneStyle, buildPlayerBall, droneStyleGet, droneStyleSet, DRONE_STYLES } from '../core/drone-styles.js';
 import { BatterySystem } from '../core/systems/battery.js';
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
@@ -64,7 +64,7 @@ let styleIdx=Math.max(0,DRONE_STYLES.findIndex(s=>s.code===(droneStyleGet()||'tr
 let mesh=null;
 function rebuildMesh(){
   if(mesh)engine.scene.remove(mesh);
-  mesh=buildDroneStyle(DRONE_STYLES[styleIdx].code,{tint:teamTint});
+  mesh=buildPlayerBall({tint:teamTint});
   mesh.castShadow=true;
   engine.scene.add(mesh);
 }
@@ -158,7 +158,7 @@ hud.attachTouch(input);
 /* ── Intro／暫停／結算 ── */
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false;
-  startPanel(ui,{levelId:'t10',ch,style:{get:()=>styleIdx,set:i=>{ styleIdx=i; droneStyleSet(DRONE_STYLES[i].code); rebuildMesh(); }},
+  startPanel(ui,{myBall:true,levelId:'t10',ch,style:{get:()=>styleIdx,set:i=>{ styleIdx=i; droneStyleSet(DRONE_STYLES[i].code); rebuildMesh(); }},
     title:'🏙️ 城市峽谷',
     summary:'在建築間的<b>狹窄廊道</b>穿梭，依序到達 6 個紫色航點；建議按 C 切 FPV 視角。',
     tags:['🟣 6 個航點','🏢 擦牆＝碰撞','🔋 中央充電站','📷 建議 FPV'],

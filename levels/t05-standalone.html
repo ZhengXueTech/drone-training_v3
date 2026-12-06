@@ -31,7 +31,7 @@ import { UI } from '../core/ui.js';
 import { startPanel } from '../core/start-panel.js';   // 2026-10-11 統一開始畫面
 import { Guide } from '../core/guide.js';
 import { buildBasicField, makeRing } from '../core/world.js';
-import { buildDroneStyle, droneStyleGet, droneStyleSet, DRONE_STYLES } from '../core/drone-styles.js';
+import { buildDroneStyle, buildPlayerBall, droneStyleGet, droneStyleSet, DRONE_STYLES } from '../core/drone-styles.js';
 import { BatterySystem } from '../core/systems/battery.js';
 import { checkRingPass } from '../core/systems/scoring.js';
 import { sfx } from '../core/audio.js';
@@ -67,7 +67,7 @@ let styleIdx=Math.max(0,DRONE_STYLES.findIndex(s=>s.code===(droneStyleGet()||'tr
 let mesh=null;
 function rebuildMesh(){
   if(mesh)engine.scene.remove(mesh);
-  mesh=buildDroneStyle(DRONE_STYLES[styleIdx].code,{tint:teamTint});
+  mesh=buildPlayerBall({tint:teamTint});
   mesh.castShadow=true;
   engine.scene.add(mesh);
 }
@@ -173,7 +173,7 @@ hud.attachTouch(input);
 /* ── Intro／暫停／結算 ── */
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false;
-  startPanel(ui,{levelId:'t05',style:{get:()=>styleIdx,set:i=>{ styleIdx=i; droneStyleSet(DRONE_STYLES[i].code); rebuildMesh(); }},
+  startPanel(ui,{myBall:true,levelId:'t05',style:{get:()=>styleIdx,set:i=>{ styleIdx=i; droneStyleSet(DRONE_STYLES[i].code); rebuildMesh(); }},
     title:'🏁 綜合障礙賽（單飛考核）',
     summary:'A 部分最終驗收：依序穿過 <b>6 個光環</b>，閃障礙和巡邏機、記得充電，完成後產生飛行報告。',
     tags:['🟢 6 個檢查點','🚧 障礙柱','🚁 巡邏機','🔋 充電站'],

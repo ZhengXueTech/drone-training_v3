@@ -36,13 +36,13 @@ export function startPanel(ui,o){
   if(o.pkLook)rows.push(...o.pkLook.rows());   // 2026-11-29 PK 每席選機體（core/pk-look.js）
   if(o.rows)rows.push(...o.rows);
   if(o.ch&&o.ch.settingsRows)rows.push(...o.ch.settingsRows());
-  { const c0=o.style&&DRONE_STYLES[o.style.get()]?.code;
+  { const c0=o.style&&!o.myBall&&DRONE_STYLES[o.style.get()]?.code;   // myBall：訓練線關卡一律用我的球機（2026-12-06）
     if(c0&&TASK_PALETTES[c0])rows.push({id:'tcol',label:'🎨 機體配色',value:String(taskColorGet(c0)),
       options:TASK_PALETTES[c0].map((p,i)=>({v:String(i),label:p.name})),
       hint:()=>taskDroneGet()==='ball'?'（目前用「我的球機」，配色在切回情境機時生效）':'情境專屬機的顏色',
       onChange:v=>{ taskColorSet(c0,+v); o.style.set(o.style.get()); }}); }
   const btns=[{id:'b-go',label:o.startLabel||'▶ 開始',primary:true,onClick:()=>o.onStart&&o.onStart(diff)}];
-  const code=o.style&&DRONE_STYLES[o.style.get()]?.code;
+  const code=o.style&&!o.myBall&&DRONE_STYLES[o.style.get()]?.code;
   if(o.style&&isTaskStyle(code)){
     // 2026-11-28 任務情境：機體在「情境專屬機」和「我的球機」之間切換
     const name=DRONE_STYLES.find(s=>s.code===code)?.name||'情境機';

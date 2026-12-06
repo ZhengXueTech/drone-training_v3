@@ -52,7 +52,7 @@ import { CameraRig, CAM_LABELS } from '../core/camera.js';
 import { HUD, DENSITY_LABELS } from '../core/hud.js';
 import { UI } from '../core/ui.js';
 import { buildBasicField, makeRing, makeHeadingBeacon } from '../core/world.js';
-import { buildDroneStyle, droneStyleGet, droneStyleSet, DRONE_STYLES, droneVisualScaleGet } from '../core/drone-styles.js';
+import { buildDroneStyle, buildPlayerBall, droneStyleGet, droneStyleSet, DRONE_STYLES, droneVisualScaleGet } from '../core/drone-styles.js';
 import { buildSoccerCage } from '../core/drone-soccer-cage.js';   // 2026-11-17 主題試做：擬真足球無人機
 import { checkRingPass, ScoreKeeper } from '../core/systems/scoring.js';
 import { sfx } from '../core/audio.js';
@@ -94,7 +94,7 @@ let beaconOn=progress.setting('headingBeacon',true);
 let mesh=null, beacon=null;
 function rebuildMesh(){
   if(mesh)engine.scene.remove(mesh);
-  mesh=buildDroneStyle(DRONE_STYLES[styleIdx].code,{tint:teamTint});   // v3：drone-styles.js 統一換成學生自己的足球無人機
+  mesh=buildPlayerBall({tint:teamTint});   // v3：drone-styles.js 統一換成學生自己的足球無人機
   mesh.castShadow=true;
   beacon=makeHeadingBeacon();
   beacon.visible=beaconOn;
@@ -196,7 +196,7 @@ hud.attachTouch(input);
 /* ── Intro / 暫停 ── */
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false;
-  startPanel(ui,{levelId:'acro-freeflight',title:'🛩️ 自由飛行練習場',ch,
+  startPanel(ui,{myBall:true,levelId:'acro-freeflight',title:'🛩️ 自由飛行練習場',ch,
     style:{get:()=>styleIdx,set:i=>{ styleIdx=i; droneStyleSet(DRONE_STYLES[i].code); rebuildMesh(); }},
     summary:'練習<b>角度模式</b>和 <b>Acro 翻滾</b>，沒有任務門檻，想飛多久就飛多久。',
     tags:['🟢 角度','🔴 Acro','🔵 街機','M 切換模式','空白鍵＝暫時自穩'],

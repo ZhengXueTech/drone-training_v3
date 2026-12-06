@@ -40,7 +40,7 @@ import { startPanel } from '../core/start-panel.js';   // 2026-10-11 統一開�
 import { handLabel, handDesc } from '../core/hand.js';   // 2026-10-11 說明補日本手
 import { Guide } from '../core/guide.js';
 import { buildBasicField, makeRing } from '../core/world.js';
-import { buildDroneStyle, droneStyleGet } from '../core/drone-styles.js';
+import { buildDroneStyle, buildPlayerBall, droneStyleGet } from '../core/drone-styles.js';
 import { checkRingPass } from '../core/systems/scoring.js';
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
@@ -71,7 +71,7 @@ buildBasicField(engine.scene,{size:BOUND,sky:0x0c1424});
 /* ── 機體（沿用玩家已選樣式，這關聚焦操作教學，不開放切換） ── */
 const teamTint=progress.setting('teamTint',0x3399ff);
 const styleCode=droneStyleGet()||'trainer-orb';
-const inner=buildDroneStyle(styleCode,{tint:teamTint});
+const inner=buildPlayerBall({tint:teamTint});
 inner.castShadow=true;
 const mesh=new THREE.Group(); mesh.add(inner);
 Object.assign(mesh.userData,inner.userData);
@@ -186,7 +186,7 @@ hud.attachTouch(input);
 /* ── Intro／暫停／結算 ── */
 function showIntro(){   // 2026-10-11 統一開始畫面格式
   engine.simStarted=false;
-  startPanel(ui,{levelId:'t02',
+  startPanel(ui,{myBall:true,levelId:'t02',
     title:'🕹️ 搖桿位置對應教學',
     summary:'油門、偏航、俯仰、翻滾<b>一次只練一個</b>，練熟才解鎖下一個，最後四軸全開飛一段。',
     tags:['W/S 油門','A/D 偏航','↑/↓ 俯仰','←/→ 翻滾',`✋ ${handLabel()}`],
