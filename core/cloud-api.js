@@ -118,6 +118,12 @@ export async function cloudPost(obj){
   if(_class&&_class.v3&&_class.code)obj={...obj,tcode:_class.code};
   return call(_url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(obj)});
 }
+/* v3.1（2026-12-06）直接送到中心（回報問題用）：新版班級帶老師代碼 tcode，中心才知道還要抄一份到哪位老師的試算表 */
+export async function centerPost(obj){
+  await cloudInit(); if(!_center)return {ok:false,code:'off',error:'沒有設定雲端'};
+  if(_class&&_class.v3&&_class.code)obj={...obj,tcode:_class.code};
+  return call(_center,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(obj)});
+}
 export async function cloudGet(action,params){
   await cloudInit(); if(!_url)return {ok:false,code:'off',error:'沒有設定雲端'};
   let extra=''; for(const k in (params||{}))extra+='&'+encodeURIComponent(k)+'='+encodeURIComponent(params[k]);

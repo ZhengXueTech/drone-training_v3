@@ -30,6 +30,7 @@ export function bump(d,speed,kind='wall'){
   const now=performance.now(), last=_last.get(d)||0;
   _last.set(d,now);
   if(now-last<250)return;
+  globalThis.__ndBumps=(globalThis.__ndBumps||0)+1; try{ globalThis.__ndReplayMark&&globalThis.__ndReplayMark('碰撞'); }catch{}   // v3.2 回放時間軸標記   // v3.2 星等：玩家撞地（太快）／撞牆／撞邊界的次數（第二關「全程沒碰撞」）
   const s=Math.min(1,(speed-(MIN[kind]??0.6))/4+0.15);      // 0.15～1
   try{ sfx.hit(s,kind); }catch{}
   if(!rumbleOn())return;

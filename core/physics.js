@@ -61,6 +61,7 @@ export class Drone{
   /* opts: {mode:'arcade'|'pro', bounds:{x,z,y}, spawn:Vector3} */
   constructor(opts={}){
     this.mode=opts.mode||'arcade';
+    this.__fwd=-1; (globalThis.__ndDrones||(globalThis.__ndDrones=[])).push(this);   // 機頭＝(-sin yaw, -cos yaw)   // v3.2 回放（core/replay-any.js）要知道場上有哪些飛機
     this.bounds=opts.bounds||{x:15,z:15,y:12};
     this.pos=(opts.spawn?opts.spawn.clone():new THREE.Vector3(0,1.5,0));
     this.vel=new THREE.Vector3();

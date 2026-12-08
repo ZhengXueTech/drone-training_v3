@@ -16,6 +16,10 @@
 
 export const AUDIO_VERSION='1.0';
 const STORE='nd.settings.audio';
+/* v3.2（2026-12-06）音量分三條：音樂、音效、馬達聲（0～1）。總開關還是 nd.settings.audio（預設關）。
+   每一類接到自己的「音量匯流排」（GainNode），改音量立刻生效。 */
+const VOL_KEY='nd.settings.vol';
+export const VOL_DEF={music:0.6,sfx:0.7,motor:0.6};
 
 /* 音色表：每個音效 = 一組 [波形, 起頻, 終頻, 時長, 音量] 疊加 */
 const PATCHES={
@@ -38,6 +42,21 @@ class Sfx{
     try{this.enabled=JSON.parse(localStorage.getItem(STORE)||'false');}
     catch{this.enabled=false;}
     this._lowbatT=0;
+    this.vol={...VOL_DEF}; try{ const v=JSON.parse(localStorage.getItem(VOL_KEY)||'null'); if(v&&typeof v==='object')for(const k in VOL_DEF)if(typeof v[k]==='number')this.vol[k]=Math.max(0,Math.min(1,v[k])); }catch{}
+    this._bus={};
+  }
+  /* 音量匯流排：'music'｜'sfx'｜'motor'。要先 _ensure() 過 */
+  bus(name){
+    if(!this.ctx)return null;
+    if(!this._bus[name]){ const g=this.ctx.createGain(); g.gain.value=this.vol[name]??1; g.connect(this.ctx.destination); this._bus[name]=g; }
+    return this._bus[name];
+  }
+  setVolume(name,v){
+    if(!(name in VOL_DEF))return;
+    this.vol[name]=Math.max(0,Math.min(1,+v||0));
+    try{ localStorage.setItem(VOL_KEY,JSON.stringify(this.vol)); }catch{}
+    const b=this._bus[name]; if(b&&this.ctx)b.gain.setTargetAtTime(this.vol[name],this.ctx.currentTime,0.03);
+    try{ dispatchEvent(new CustomEvent('nd-volume',{detail:{name,v:this.vol[name]}})); }catch{}
   }
   /* 首次互動才建 AudioContext（勿在載入時呼叫） */
   _ensure(){
@@ -69,7 +88,7 @@ class Sfx{
       if(f1!==f0)o.frequency.exponentialRampToValueAtTime(Math.max(f1,1),t0+delay+dur);
       g.gain.setValueAtTime(vol,t0+delay);
       g.gain.exponentialRampToValueAtTime(0.001,t0+delay+dur);
-      o.connect(g).connect(this.ctx.destination);
+      o.connect(g).connect(this.bus('sfx'));
       o.start(t0+delay); o.stop(t0+delay+dur+0.02);
       if(name==='finish')delay+=0.12;   // 完賽和弦琶音
     }
@@ -82,13 +101,27 @@ class Sfx{
     o.type='sine'; const f=kind==='drone'?170:kind==='floor'?90:130;
     o.frequency.setValueAtTime(f,t0); o.frequency.exponentialRampToValueAtTime(f*0.45,t0+0.16);
     g.gain.setValueAtTime(v,t0); g.gain.exponentialRampToValueAtTime(0.001,t0+0.2);
-    o.connect(g).connect(ctx.destination); o.start(t0); o.stop(t0+0.22);
+    o.connect(g).connect(this.bus('sfx')); o.start(t0); o.stop(t0+0.22);
     if(!this._noise){ const n=ctx.sampleRate*0.12|0, b=ctx.createBuffer(1,n,ctx.sampleRate), a=b.getChannelData(0);
       for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*(1-i/n); this._noise=b; }
     const ns=ctx.createBufferSource(), nf=ctx.createBiquadFilter(), ng=ctx.createGain();
     ns.buffer=this._noise; nf.type='bandpass'; nf.frequency.value=kind==='drone'?1800:1100; nf.Q.value=0.8;
     ng.gain.setValueAtTime(v*0.7,t0); ng.gain.exponentialRampToValueAtTime(0.001,t0+0.1);
-    ns.connect(nf).connect(ng).connect(ctx.destination); ns.start(t0);
+    ns.connect(nf).connect(ng).connect(this.bus('sfx')); ns.start(t0);
+  }
+  /* v3.2（2026-12-06）進球歡呼：一段觀眾聲（濾過的雜訊慢慢湧起再散掉）＋一個上揚的和弦；s＝0..1 大小 */
+  cheer(s=1){
+    if(!this.enabled||!this._ensure())return;
+    const ctx=this.ctx, t0=ctx.currentTime, out=this.bus('sfx'), dur=2.2;
+    const n=ctx.sampleRate*dur|0, b=ctx.createBuffer(1,n,ctx.sampleRate), a=b.getChannelData(0);
+    for(let i=0;i<n;i++)a[i]=Math.random()*2-1;
+    const src=ctx.createBufferSource(), bp=ctx.createBiquadFilter(), g=ctx.createGain();
+    src.buffer=b; bp.type='bandpass'; bp.frequency.value=900; bp.Q.value=0.6;
+    g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(0.18*s,t0+0.35); g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
+    src.connect(bp).connect(g).connect(out); src.start(t0); src.stop(t0+dur);
+    [523,659,784].forEach((f,i)=>{ const o=ctx.createOscillator(), og=ctx.createGain(); o.type='triangle';
+      o.frequency.setValueAtTime(f,t0+0.05+i*0.08); og.gain.setValueAtTime(0.0001,t0); og.gain.setValueAtTime(0.12*s,t0+0.05+i*0.08);
+      og.gain.exponentialRampToValueAtTime(0.0001,t0+0.9+i*0.08); o.connect(og).connect(out); o.start(t0); o.stop(t0+1.1); });
   }
   /* 低電量提醒節流（每 2.5 秒最多一次），關卡迴圈可每幀呼叫 */
   lowBatteryTick(dt,pct){

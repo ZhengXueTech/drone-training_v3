@@ -228,7 +228,7 @@ function finishLevel(){
   finished=true; sfx.play('finish');
   hud.setOffscreenTarget(null); hud.setGuide(null); setHoldBar(null);
   const score=Math.round(flightTime);
-  progress.record('t02',{completed:true,score,metrics:{flightTime:score}});
+  progress.record('t02',{completed:true,score,metrics:{flightTime:score,bumps:globalThis.__ndBumps||0}});   // v3.2 星等：碰撞次數（core/feedback.js）
   ui.showModal({title:'搖桿位置對應教學 完成！',
     html:`<p>⏱ 總時間：${flightTime.toFixed(1)} 秒</p>
       <p>你已經熟悉四個基本操作軸向。成績已記錄（nd.progress.t02）。</p>`,
@@ -356,7 +356,7 @@ engine.start((dt,simStarted)=>{
   rig.portrait=hud.portrait;
   rig.update(dt,drone,mesh);
   hud.setTelemetry(drone.pos.y,drone.speed());
-  hud.setProgress(engine.simStarted?`階段 ${Math.max(0,guide.idx)+1}/5`:'');
+  hud.setProgress(engine.simStarted?`階段 ${Math.min(5,Math.max(0,guide.idx)+1)}/5`:'');
   const mapTargets=stageObjs.rings?stageObjs.rings.map((r,i)=>({pos:r.position,done:i<courseIdx})):[];
   hud.drawMinimap(drone.pos,drone.yaw,BOUND,mapTargets,{route:true});
   hud.setAnomaly(drone.anomalyT>0);

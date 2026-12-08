@@ -8,6 +8,7 @@
    直拿手機：follow 距離 ×1.1（規劃書 5.7.2 唯一允許的方向修正）。
    ============================================================ */
 import * as THREE from 'three';
+import { comfortOn, camK } from './comfort.js';   // v3.3 防暈模式
 
 export const CAMERA_SPEC={
   follow:  { fov:60, offset:new THREE.Vector3(0,2.4,7.0), posLerp:0.08, lookLerp:0.12 },
@@ -85,13 +86,18 @@ export class CameraRig{
       _v1.applyAxisAngle(new THREE.Vector3(0,1,0),drone.yaw);
       _v1.add(drone.pos);
       if(!this._init){cam.position.copy(_v1);this._look.copy(drone.pos);this._init=true;}
-      cam.position.lerp(_v1,Math.min(1,S.follow.posLerp*60*dt));
-      this._look.lerp(drone.pos,Math.min(1,S.follow.lookLerp*60*dt));
+      cam.position.lerp(_v1,Math.min(1,camK(S.follow.posLerp)*60*dt));   // v3.3 防暈：追隨放慢一半
+      this._look.lerp(drone.pos,Math.min(1,camK(S.follow.lookLerp)*60*dt));
       cam.lookAt(this._look);
     }else if(this.mode==='fpv'){
       cam.position.copy(drone.pos);
       // 鏡頭掛機鼻：three 相機 forward=-Z、機頭規範亦=-Z → 直接複製四元數即對齊
       cam.quaternion.copy(mesh?mesh.quaternion:drone.q);
+      if(comfortOn()){   // v3.3 防暈：只跟機頭方向轉，不跟機身傾斜（地平線保持水平）
+        _v2.set(0,0,-1).applyQuaternion(cam.quaternion); _v2.y=0;
+        if(_v2.lengthSq()>1e-6){ _v2.normalize(); this._fpvFwd=(this._fpvFwd||new THREE.Vector3()).copy(_v2); }
+        if(this._fpvFwd){ cam.up.set(0,1,0); cam.lookAt(_v1.copy(drone.pos).add(this._fpvFwd)); }
+      }
     }else if(this.mode==='ground'){
       _v1.copy(this.pilotPositions[this.pilotIdx]);
       if(this.crouch)_v1.y*=0.55;

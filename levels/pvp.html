@@ -70,16 +70,18 @@ body.nd-arena-hud.nd-multi #split-labels .plabel.top{margin-top:62px;}
 <div id="goal-ov"><div id="goal-word">GOAL!</div><div id="goal-sub"></div></div>
 <script type="module">
 import * as THREE from 'three';
+import { camK } from '../core/comfort.js';   // v3.3 防暈模式
 import { Engine } from '../core/engine.js';
 import { InputManager } from '../core/input.js';
 import { HUD, DENSITY_LABELS, attachTouchSeat } from '../core/hud.js';
 import { UI } from '../core/ui.js';
+globalThis.__ndCountdown=true;   // v3.2（2026-12-06）比賽類：按開始就 3、2、1、GO（跟起槳分開，老師 12/6）；GO 後沒起槳的飛機停在地上（core/arming.js＋core/countdown.js）
 import { renderSplit } from '../core/camera.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
 import { setBoard } from '../core/soccer-arena.js';
 import { Replay } from '../core/replay.js';   // 2026-12-02 多人對打也能回放最近 15 秒
 import { FIELD, TA, SOCCER_SEATS, SoccerDrone, buildSoccerField,
-         resolveCollisions, checkGoal, ownRingJudge, SOCCER_FEEL } from '../core/systems/soccer.js';
+         resolveCollisions, checkGoal, ownRingJudge, SOCCER_FEEL , clampCamInField } from '../core/systems/soccer.js';
 import { powerReset, powerAlerts } from '../core/systems/power.js';   // 2026-11-28 跟第三章同一套：電池與過熱
 import { updateSoccerAI } from '../core/systems/ai.js';
 import { sfx } from '../core/audio.js';
@@ -198,8 +200,8 @@ function updateSingleCam(cam,d){
   const {x,y,z}=d.pos;
   const sy=Math.sin(d.yaw), cy=Math.cos(d.yaw);
   if(camMode==='tpv'){
-    cam.position.lerp(_v.set(x-sy*1.9,y+.85,z-cy*1.9),.11);
-    camTgt.lerp(_v.set(x,y+.08,z),.11); cam.lookAt(camTgt);
+    cam.position.lerp(clampCamInField(_v.set(x-sy*1.9,y+.85,z-cy*1.9)),camK(.11));
+    camTgt.lerp(_v.set(x,y+.08,z),camK(.11)); cam.lookAt(camTgt);
   }else if(camMode==='fpv'){
     cam.position.set(x+sy*.08,y+.015,z+cy*.08);
     cam.lookAt(x+sy*5,y,z+cy*5);
@@ -216,7 +218,7 @@ function updateSingleCam(cam,d){
 function updateSplitCam(cam,d){
   const {x,y,z}=d.pos;
   const sy=Math.sin(d.yaw), cy=Math.cos(d.yaw);
-  cam.position.lerp(_v.set(x-sy*1.9,y+.85,z-cy*1.9),.14);
+  cam.position.lerp(clampCamInField(_v.set(x-sy*1.9,y+.85,z-cy*1.9)),camK(.14));
   cam.lookAt(x,y+.08,z);
 }
 function cycleCam(){ if(humanCount!==1)return;

@@ -43,10 +43,13 @@
 <div id="toast"></div>
 <script type="module">
 import * as THREE from 'three';
+import { camK } from '../core/comfort.js';   // v3.3 防暈模式
+import { addGoalSign } from '../core/goal-sign.js';   // v3.3 球門記分牌（顯示被攻進幾球）
 import { Engine } from '../core/engine.js';
 import { InputManager } from '../core/input.js';
 import { YawDrone, aiMoveWorld, blockImpact, tumbleStep } from '../core/systems/yaw-drone.js';
 import { UI } from '../core/ui.js';
+globalThis.__ndCountdown=true;   // v3.2（2026-12-06）比賽類：按開始就 3、2、1、GO（跟起槳分開，老師 12/6）；GO 後沒起槳的飛機停在地上（core/arming.js＋core/countdown.js）
 import { renderSplit } from '../core/camera.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
 import { pkLook } from '../core/pk-look.js';   // 2026-11-29 每席選機體
@@ -177,7 +180,7 @@ function buildField(){
     new THREE.MeshBasicMaterial({color:0xffdd00,transparent:true,opacity:.15}));
   spawn.rotation.x=-Math.PI/2; spawn.position.set(0,0.003,-HL+0.25); scene.add(spawn);
 }
-let goalMesh;
+let goalMesh, goalSign=null;
 function buildGoal(){
   const scene=engine.scene;
   goalMesh=new THREE.Mesh(new THREE.TorusGeometry(GR,GT,8,32),
@@ -187,9 +190,12 @@ function buildGoal(){
   const glow=new THREE.Mesh(new THREE.TorusGeometry(GR+0.03,0.008,6,32),
     new THREE.MeshBasicMaterial({color:0xff2244,transparent:true,opacity:.4}));
   glow.position.copy(goalMesh.position); scene.add(glow);
-  const wire=new THREE.Mesh(new THREE.CylinderGeometry(0.004,0.004,FH-GY,4),
+  { const h=new THREE.Group(); h.position.copy(goalMesh.position); scene.add(h);   // 環會自轉，記分牌放在不轉的群組
+    goalSign=addGoalSign(h,{torus:goalMesh,extra:[glow],team:'red',GI:GR-GT,GO:GR+GT,depth:0.04,lit:false}); goalSign.setScore(0); }
+  const WY=GY+GR+GT+0.065;   // v3.3（12/7）吊線從數字盒頂往上，不再從環中心穿過洞口
+  const wire=new THREE.Mesh(new THREE.CylinderGeometry(0.004,0.004,FH-WY,4),
     new THREE.MeshBasicMaterial({color:0x334455}));
-  wire.position.set(0,(GY+FH)/2,GZ); scene.add(wire);
+  wire.position.set(0,(WY+FH)/2,GZ); scene.add(wire);
 }
 buildField(); buildGoal();
 
@@ -221,7 +227,7 @@ function updatePaneCam(cam,d){
   // 數學驗證，不能只憑「這關跟 pvp 同慣例」就假設一定正確。
   const {x,y,z}=d.pos;
   const sy=Math.sin(d.yaw), cy=Math.cos(d.yaw);
-  cam.position.lerp(_v.set(x-sy*1.3,y+0.75,z-cy*1.3),.14);
+  cam.position.lerp(_v.set(x-sy*1.3,y+0.75,z-cy*1.3),camK(.14));
   cam.lookAt(x,y+0.15,z);
 }
 engine.setRenderFn((renderer,scene)=>{
@@ -434,6 +440,7 @@ engine.start((dt,simStarted)=>{
     resolveInterception();
     checkStrikerGoal();
     if(goalMesh)goalMesh.rotation.z+=dt*0.4;
+    if(goalSign)goalSign.setScore(goalsScored);
 
     timeLeft-=dt;
     if(timeLeft<=0){timeLeft=0;finishGame();}

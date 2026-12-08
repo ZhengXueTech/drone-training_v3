@@ -153,7 +153,7 @@ import { buildDiagram, shapeFor, SHAPES } from '../core/controller-diagram.js';
 import { createStickGuide } from '../core/stick-guide.js';   // 2026-10-07 示範動作＋搖桿範圍
 import { draftFor } from '../core/layout-kit.js';
 import { SHAPES as LK_SHAPES, LABEL_SETS, FN_TEXT, FN_ORDER, TEMPLATES, templateFor, makeLook, bindSticks, lookSvg, liveLook, lookToButtons, Detector, swKind, suggestFn, freeSpotFor, bindTag } from '../core/layout-kit.js';   // 2026-11-30 第 8 步：外觀與按鍵
-import { cloudSource, cloudError, listCloudProfiles, uploadProfile, pingCloud, setGasUrl, gasUrl, cloudState, fetchCloudProfiles, saveProfile, deleteProfile, listLocalProfiles, listFileProfiles, exportProfiles, importProfiles, envInfo, AXIS_NAMES, profileFor, profileSource, setDraftProfile }
+import { cloudSource, cloudError, listCloudProfiles, uploadProfile, pingCloud, setGasUrl, gasUrl, cloudState, fetchCloudProfiles, saveProfile, deleteProfile, listLocalProfiles, listFileProfiles, exportProfiles, importProfiles, envInfo, AXIS_NAMES, profileFor, profileSource, setDraftProfile, setKey, setsFor }
   from '../core/controller-profiles.js';
 
 const $=id=>document.getElementById(id);
@@ -213,11 +213,13 @@ function cancelEdit(){
   st.editOne=null; st.editBackup=null; finishDetect();
 }
 /* 清單上的「編輯」：把已存的設定載回來，直接到確認頁，一樣可以單顆修改 */
-function editSaved(id){
-  const p=listLocalProfiles().find(x=>x.id===id)||listCloudProfiles().find(x=>x.id===id)||listFileProfiles().find(x=>x.id===id), gp=gamepads().find(g=>g.id===id);
+function editSaved(key){   // v3.1：key＝本機那一份的 setKey（第 1 組＝搖桿識別本身）
+  const p=listLocalProfiles().find(x=>setKey(x)===key)||listCloudProfiles().find(x=>x.id===key)||listFileProfiles().find(x=>x.id===key);
   if(!p)return;
+  const gp=gamepads().find(g=>g.id===p.id);
   if(!gp){ $('list-msg').innerHTML='<span class="warn">要編輯請先接上這支搖桿，並按一下任一顆鈕讓瀏覽器看到它。</span>'; return; }
   st=mkState(); st.gpIndex=gp.index; st.gpId=gp.id; st.rest=[...gp.axes];
+  st.set=listLocalProfiles().includes(p)?(p.set||1):null;   // 編輯本機那一組＝存回同一組；雲端／資料夾的＝複製來改
   for(const n of AXIS_NAMES){ const a=p.axes[n]; st.axes[n]={i:a.i,inv:!!a.inv,rest:a.rest??0,min:a.min??-1,max:a.max??1,relRaw:a.rest??0}; st.used.add(a.i); }
   st.throttleType=st.detected=p.throttleType||'center';
   st.buttons={...(p.buttons||{})}; st.axBtns=(p.axBtns||[]).map(a=>({...a}));
@@ -412,7 +414,8 @@ function render0(){
         <button id="e-axes">↺ 搖桿方向不對，重設四個方向（按鍵保留）</button></div>
       <p style="margin-top:16px">幫這支搖桿取個名字：</p>
       <div class="row"><input type="text" id="nm" maxlength="40" placeholder="例如：Radiomaster Pocket（USB 搖桿模式）">
-        <button class="primary" id="b-save">✅ 方向都對，儲存</button><button class="danger" id="b-redo">方向不對，重做</button></div>
+        <button class="primary" id="b-save">✅ 方向都對，儲存</button><button id="b-saveas">➕ 另存成新的一組</button><button class="danger" id="b-redo">方向不對，重做</button></div>
+      <p class="sub">同一支搖桿可以存好幾組（例如「S8 美國手」「S8 日本手」）。同型號好幾支一起插：第 1 支插上的套第 1 組、第 2 支套第 2 組；只插一支時，到關卡開始畫面的「更多設定」換組。</p>
       <p class="sub" id="save-msg"></p>
       <div class="row" id="up-row" style="display:none"><input type="text" id="up-who" maxlength="30" placeholder="學校／老師（例：中正國中 何老師）" style="width:260px">
         <button id="b-upload">☁ 上傳給老師審核（通過後全班都能用）</button><span class="sub" id="up-msg"></span></div>
@@ -458,13 +461,18 @@ function render0(){
     $('e-center').onclick=()=>{ st.throttleType='center'; finishDetect(); };
     $('e-bottom').onclick=()=>{ st.throttleType='bottom'; finishDetect(); };
     $('e-axes').onclick=()=>{ st.axes={}; st.used=new Set(); st.throttleType=null; st.detected=null; st.keepButtons=true; setDraftProfile(null); input=null; go(1); };
-    $('b-save').onclick=()=>{ st.profile.name=(st.name||'').trim()||niceName(st.gpId); saveProfile(st.profile);
-      // 這時才真的寫入：設定檔＋這支搖桿的校準值
-      try{ const cal=JSON.parse(localStorage.getItem(STORE_CAL)||'{}'); cal[st.profile.id]=st.calDraft;
+    const doSave=asNew=>{ const nm=(st.name||'').trim();
+      st.profile.name=nm||niceName(st.gpId);
+      const saved=saveProfile(st.profile,{asNew});
+      if(asNew&&!nm){ saved.name=niceName(st.gpId).replace(/（第 \d+ 組）$/,'')+'（第 '+saved.set+' 組）'; saveProfile(saved); }
+      st.set=saved.set||1; st.profile=saved;
+      // 這時才真的寫入：設定檔＋這支搖桿的校準值（v3.1：每一組各自一份）
+      try{ const cal=JSON.parse(localStorage.getItem(STORE_CAL)||'{}'); cal[setKey(saved)]=st.calDraft;
         localStorage.setItem(STORE_CAL,JSON.stringify(cal)); }catch{}
       setDraftProfile(null);
       viewInput=newViewer();
-      $('save-msg').innerHTML='<span class="ok">✓ 已儲存，現在所有關卡都會用這份設定。</span>'+(gasUrl()?'':'<br>這份設定只存在這台電腦；電腦有還原卡的話重開機會不見（老師設定雲端後就能上傳保存）。'); renderList();
+      const nSets=setsFor(saved.id).length;
+      $('save-msg').innerHTML='<span class="ok">✓ 已儲存'+(nSets>1?'為第 '+(saved.set||1)+' 組「'+esc(saved.name)+'」（這支搖桿共 '+nSets+' 組）':'，現在所有關卡都會用這份設定')+'。</span>'+(gasUrl()?'':'<br>這份設定只存在這台電腦；電腦有還原卡的話重開機會不見（老師設定雲端後就能上傳保存）。'); renderList();
       if(gasUrl()){ $('up-row').style.display=''; $('up-note').style.display='';
         const center=cloudSource()==='center';
         if(center)$('b-upload').textContent='☁ 送給中心審核（通過後所有電腦都能用）';
@@ -477,6 +485,8 @@ function render0(){
           :'<span class="ok">✓ 已送出，等老師審核通過後，全班電腦接上同款搖桿就會自動套用。</span>')
           :'<span class="warn">✗ 上傳失敗：'+esc(r.error)+'</span>';
         if(!r.ok)$('b-upload').disabled=false; }; } };
+    $('b-save').onclick=()=>doSave(false);
+    $('b-saveas').onclick=()=>doSave(true);
     $('b-redo').onclick=()=>reset();    // 草稿沒寫入，原本的設定原封不動
   }
   // 第 3～8 步都有「上一步」（單顆修改時由「取消」負責）
@@ -577,7 +587,8 @@ function finishDetect(){
   st.defaultsDone=true;
   st.axBtns=st.axBtns.filter(a=>!st.used.has(a.ax));     // 重設方向後，被拿去當搖桿軸的撥桿指派作廢
   const buttons={...st.buttons};
-  st.profile={id:gp.id,name:niceName(st.gpId),labels:{...st.labels},axes,throttleType:st.throttleType,
+  if(st.set==null){ const cur=profileSource(gp)==='local'?profileFor(gp):null; st.set=(cur&&cur.set)||1; }   // v3.1：沒指定＝取代現在套用的那一組
+  st.profile={id:gp.id,...(st.set>1?{set:st.set}:{}),name:niceName(st.gpId),labels:{...st.labels},axes,throttleType:st.throttleType,
     shape:st.shape||shapeFor(gp,{throttleType:st.throttleType}),...(Object.keys(st.layout||{}).length?{layout:{...st.layout}}:{}),...((st.hide||[]).length?{hide:[...st.hide]}:{}),
     buttons,axBtns:st.axBtns.slice(),deadzone:+Math.max(0.08,Math.min(0.2,st.noise*3+0.03)).toFixed(3),expo:0,
     author:'',   // 2026-11-23：不再自動帶學生姓名（會送到中心＝個資）；上傳時由「學校／老師」欄填
@@ -678,11 +689,12 @@ function drawRaw(gp){
 /* ── 清單／匯出匯入 ── */
 function renderList(){
   const loc=listLocalProfiles(), file=listFileProfiles(), cloud=listCloudProfiles();
-  const row=(p,src)=>`<tr><td>${esc(p.name||'')}</td><td class="sub">${esc(p.id.substring(0,46))}</td>
+  loc.sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:(a.set||1)-(b.set||1));
+  const row=(p,src)=>`<tr><td>${esc(p.name||'')}</td><td>${src==='本機'&&setsFor(p.id).length>1?'第 '+(p.set||1)+' 組':''}</td><td class="sub">${esc(p.id.substring(0,46))}</td>
     <td>${p.throttleType==='bottom'?'不回中':'回中'}</td><td>${src}</td>
-    <td style="white-space:nowrap"><button data-editp="${esc(p.id)}">${src==='本機'?'✎ 編輯':'✎ 複製來改'}</button>
-      ${src==='本機'?`<button class="danger" data-del="${esc(p.id)}">刪除</button>`:''}</td></tr>`;
-  $('list').innerHTML=(loc.length+file.length)?`<table><tr><th>名稱</th><th>搖桿識別</th><th>油門</th><th>來源</th><th></th></tr>
+    <td style="white-space:nowrap"><button data-editp="${esc(src==='本機'?setKey(p):p.id)}">${src==='本機'?'✎ 編輯':'✎ 複製來改'}</button>
+      ${src==='本機'?`<button class="danger" data-del="${esc(setKey(p))}">刪除</button>`:''}</td></tr>`;
+  $('list').innerHTML=(loc.length+file.length+cloud.length)?`<table><tr><th>名稱</th><th>組別</th><th>搖桿識別</th><th>油門</th><th>來源</th><th></th></tr>
     ${loc.map(p=>row(p,'本機')).join('')}${cloud.filter(p=>!loc.some(l=>l.id===p.id)).map(p=>row(p,'雲端')).join('')}${file.filter(p=>!loc.some(l=>l.id===p.id)&&!cloud.some(l=>l.id===p.id)).map(p=>row(p,'資料夾')).join('')}</table>`
     :'<p class="sub">還沒有。跑完上面的精靈就會出現在這裡。</p>';
   $('list').insertAdjacentHTML('beforeend','<p class="sub" id="list-msg"></p>');

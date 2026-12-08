@@ -261,10 +261,13 @@ export function updateSoccerAI(d,dt,ctx){
         const bS=drones.find(o=>o.team===TB&&o.role==='striker');
         if(bS&&bS.mustReturn&&d.pos.distanceTo(bS.pos)<0.9){ giveWay(d,bS,d.pos.z,dt,SF); break; }   // v3：別擋對方回程
         const gk=keeperOf(drones,TB);
-        if(gk&&player.pos.z>0.3&&player.role==='striker'&&!player.mustReturn){
-          // 你進攻時：直接衝去撞開對方守門員（預判他 0.25 秒後的位置），幫你清出射門路線
+        // v3.4d（12/7 老師：「輔助可以守門與協助都行」）：進攻的是自家前鋒（你，或你當守門後衛時的 AI 前鋒）→ 去撞開對方守門員協助；
+        // 不在進攻時跟在你旁邊（你當守門後衛＝一起守門）。soccer-match／pvp 前鋒就是你，行為跟以前一樣。
+        const atk=drones.find(o=>o.team===TA&&o.role==='striker')||player;
+        if(gk&&atk.pos.z>0.3&&!atk.mustReturn){
+          // 前鋒進攻時：直接衝去撞開對方守門員（預判他 0.25 秒後的位置），幫前鋒清出射門路線
           pred(gk,0.25); _tgt.copy(_p);
-          _tgt.x+=(gk.pos.x>=player.pos.x?1:-1)*0.12;          // 從守門員「不在你那一側」撞過去，把他推離你的路線
+          _tgt.x+=(gk.pos.x>=atk.pos.x?1:-1)*0.12;          // 從守門員「不在你那一側」撞過去，把他推離你的路線
           moveTo(d,_tgt,dt,9*SF*D.spd); break;
         }else{
           _tgt.copy(player.pos);

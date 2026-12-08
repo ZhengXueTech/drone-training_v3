@@ -20,6 +20,8 @@ import { DRONE_STYLES } from './drone-styles.js';
 import { CAGE_STYLES, ballPrefsGet, ballPrefsSet } from './drone-soccer-cage.js';   // v3
 import { hasKnowledgeCard, showKnowledgeCard } from '../data/knowledge-cards.js';   // 2026-11-28 情境知識卡
 import { isTaskStyle, taskDroneGet, taskDroneSet, TASK_PALETTES, taskColorGet, taskColorSet } from './drone-styles.js';   // 2026-11-28 任務情境機體切換
+import { setsFor, pickedSet, pickSet } from './controller-profiles.js';
+import { starGoalsHtml } from './stars.js';   // v3.2 開始畫面「⭐ 目標」   // v3.1 搖桿多組設定
 
 export function loadDiff(levelId,diffs,def){
   let v=null; try{ v=localStorage.getItem('nd.diff.'+levelId); }catch{}
@@ -36,6 +38,14 @@ export function startPanel(ui,o){
   if(o.pkLook)rows.push(...o.pkLook.rows());   // 2026-11-29 PK 每席選機體（core/pk-look.js）
   if(o.rows)rows.push(...o.rows);
   if(o.ch&&o.ch.settingsRows)rows.push(...o.ch.settingsRows());
+  { /* v3.1（2026-12-06）搖桿多組：接著的搖桿在這台電腦存了 2 組以上才出現這列（排在最後，設定多時會收進「更多設定」） */
+    let pads=[]; try{ pads=[...(navigator.getGamepads?.()||[])].filter(Boolean); }catch{}
+    const gp=pads.find(g=>setsFor(g.id).length>1);
+    if(gp){ const L=setsFor(gp.id), n=pads.filter(g=>g.id===gp.id).length;
+      rows.push({id:'gpset',label:'🎮 搖桿設定組',value:String(pickedSet(gp.id)),
+        options:L.map(p=>({v:String(p.set||1),label:p.name||('第 '+(p.set||1)+' 組')})),
+        hint:()=>n>1?`同型號插了 ${n} 支：依插入順序，第 1 支用第 1 組、第 2 支用第 2 組…（這裡選的是組數不夠時的備用組）`:'這支搖桿在這台電腦存了 '+L.length+' 組，選一組來飛',
+        onChange:v=>pickSet(gp.id,+v)}); } }
   { const c0=o.style&&!o.myBall&&DRONE_STYLES[o.style.get()]?.code;   // myBall：訓練線關卡一律用我的球機（2026-12-06）
     if(c0&&TASK_PALETTES[c0])rows.push({id:'tcol',label:'🎨 機體配色',value:String(taskColorGet(c0)),
       options:TASK_PALETTES[c0].map((p,i)=>({v:String(i),label:p.name})),
@@ -62,5 +72,5 @@ export function startPanel(ui,o){
   }
   if(o.levelId&&hasKnowledgeCard(o.levelId))btns.push({id:'b-know',label:'📖 情境知識卡',onClick:()=>showKnowledgeCard(ui,o.levelId,()=>startPanel(ui,o))});
   if(o.buttons)btns.push(...o.buttons);
-  return ui.showModal({title:o.title,summary:o.summary??'',tags:o.tags,rules:o.rules,html:o.html,settings:rows,buttons:btns,align:'top'});
+  return ui.showModal({title:o.title,summary:o.summary??'',tags:o.tags,rules:o.rules,html:(o.levelId?starGoalsHtml(o.levelId):'')+(o.html||''),settings:rows,buttons:btns,align:'top'});
 }

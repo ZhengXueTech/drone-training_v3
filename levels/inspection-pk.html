@@ -43,6 +43,7 @@
 <div id="toast"></div>
 <script type="module">
 import * as THREE from 'three';
+import { camK } from '../core/comfort.js';   // v3.3 防暈模式
 import { Engine } from '../core/engine.js';
 import { InputManager } from '../core/input.js';
 import { YawDrone, aiMoveWorld } from '../core/systems/yaw-drone.js';
@@ -57,6 +58,7 @@ import { seats as seatSvc } from '../data/seats.js';
 import { PkChallenge } from '../core/challenge.js';
 import { startPanel } from '../core/start-panel.js';   // 2026-10-11 統一開始畫面
 import { UI } from '../core/ui.js';
+globalThis.__ndCountdown=true;   // v3.2（2026-12-06）比賽類：按開始就 3、2、1、GO（跟起槳分開，老師 12/6）；GO 後沒起槳的飛機停在地上（core/arming.js＋core/countdown.js）
 
 /* ============================================================
    情境體驗：建築外牆巡檢對戰（x-inspection 的 pk-live 版本，規劃書 §9
@@ -328,7 +330,7 @@ const _v=new THREE.Vector3();
 function updatePaneCam(cam,d){
   const {x,y,z}=d.pos;
   const sy=Math.sin(d.yaw), cy=Math.cos(d.yaw);
-  cam.position.lerp(_v.set(x-sy*6.5,y+3.0,z-cy*6.5),.09);
+  cam.position.lerp(_v.set(x-sy*6.5,y+3.0,z-cy*6.5),camK(.09));
   cam.lookAt(x,y+0.3,z);
 }
 engine.setRenderFn((renderer,scene)=>{

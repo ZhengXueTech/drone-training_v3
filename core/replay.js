@@ -27,6 +27,7 @@ export class Replay{
     this.buf=[]; this.marks=[]; this.acc=0; this.t=0; this.active=false;
     this.cams=[0,1,2,3].map(()=>new THREE.PerspectiveCamera(58,1,0.04,60));
     this._hold=new YawHold();
+    if(new.target===Replay)globalThis.__ndOwnReplay=true;   // v3.2：足球這類自己有回放，結算不再加通用「🎬 回放」
   }
   /* 每幀（遊戲進行中）呼叫；hudText＝當下比分／時間文字 */
   record(dt,hudText=''){
@@ -117,13 +118,13 @@ export class Replay{
     const $=id=>this.el.querySelector('#'+id);
     $('rp-play').textContent=this.playing?'⏸ 暫停':'▶ 播放';
     $('rp-speed').textContent='🐢 速度 '+this.speed+'×';
-    $('rp-lay').textContent=this.layout===4?'🔲 四格':'🖥 '+NAME[this.layout];
+    $('rp-lay').textContent=this.layout===4?'🔲 四格':'🖥 '+(this.names||NAME)[this.layout];   // v3.2：子類別（core/replay-any.js）可換視角名稱
     $('rp-focus').textContent='🎯 追蹤：'+this.label(this.drones[this.fi]);
     this.el.querySelectorAll('.gp-focus').forEach(e=>e.classList.remove('gp-focus'));
     (this.row===0?$('rp-tl'):$(this.btnIds[this.bi])).classList.add('gp-focus');
     const labs=this.layout===4?[0,1,2,3]:[this.layout];
     const pos=this.layout===4?[['0','0'],['50%','0'],['0','50%'],['50%','50%']]:[['0','0']];
-    $('rp-labs').innerHTML=labs.map((v,k)=>`<div class="lab" style="left:${pos[k][0]};top:${pos[k][1]}">${k+1<5&&this.layout===4?(v+1)+' ':''}${NAME[v]}${v===0?'：'+this.label(this.drones[this.fi]):''}</div>`).join('');
+    $('rp-labs').innerHTML=labs.map((v,k)=>`<div class="lab" style="left:${pos[k][0]};top:${pos[k][1]}">${k+1<5&&this.layout===4?(v+1)+' ':''}${(this.names||NAME)[v]}${v===0?'：'+this.label(this.drones[this.fi]):''}</div>`).join('');
   }
   _toggle(){ if(!this.playing&&this.ph>=this.t1-1e-3)this.ph=this.t0; this.playing=!this.playing; this._sync(); }
   _seek(s){ this.ph=Math.min(this.t1,Math.max(this.t0,this.ph+s)); }

@@ -45,10 +45,12 @@
 <div id="toast"></div>
 <script type="module">
 import * as THREE from 'three';
+import { camK } from '../core/comfort.js';   // v3.3 防暈模式
 import { Engine } from '../core/engine.js';
 import { InputManager } from '../core/input.js';
 import { Drone } from '../core/physics.js';
 import { UI } from '../core/ui.js';
+globalThis.__ndCountdown=true;   // v3.2（2026-12-06）比賽類：按開始就 3、2、1、GO（跟起槳分開，老師 12/6）；GO 後沒起槳的飛機停在地上（core/arming.js＋core/countdown.js）
 import { renderSplit } from '../core/camera.js';
 import { buildBasicField } from '../core/world.js';
 import { buildDroneStyle, DRONE_STYLES } from '../core/drone-styles.js';
@@ -183,7 +185,7 @@ function updatePaneCam(cam,d){
   // 公式（offset(0,2.4,7.0) 依 yaw 旋轉＝(sinθ,cosθ)*7，跟這裡同號）。
   const {x,y,z}=d.pos;
   const sy=Math.sin(d.yaw), cy=Math.cos(d.yaw);
-  cam.position.lerp(_v.set(x+sy*4.5,y+2.2,z+cy*4.5),.09);
+  cam.position.lerp(_v.set(x+sy*4.5,y+2.2,z+cy*4.5),camK(.09));
   cam.lookAt(x,y+0.3,z);
 }
 engine.setRenderFn((renderer,scene)=>{

@@ -106,6 +106,7 @@
   <div class="ptext" id="ov-text">總進度 0 / 2</div>
 
   <!-- 檢查清單 -->
+  <div id="nd-goals-t01"></div>   <!-- v3.2 星等目標 -->
   <div id="screen-checklist" class="sect cyan">
     <h2>① 飛行前檢查清單<span class="cnt" id="chk-count">0 / 6</span></h2>
     <p class="hint">每次飛行前，真正的飛手都會逐項確認以下狀態。請點擊每一項，確認你已經檢查過，才能進入下一階段。</p>
@@ -136,10 +137,11 @@
   <div id="screen-pass" class="sect cyan resultbox" hidden>
     <div class="big">✅</div>
     <h2 style="text-align:center;">地面安全教育 完成！</h2>
-    <p id="pass-score"></p>
-    <p>你已具備飛行前的基本安全觀念。回到入口即可挑選下一關繼續訓練。</p>
+    <div id="pass-stars"></div><p id="pass-score"></p>
+    <p>你已具備飛行前的基本安全觀念。按「下一關」直接進入搖桿位置對應教學。</p>
     <div class="navrow">
-      <button id="btn-restart" class="ready">重新練習本階段</button>
+      <a href="t02-stickmapping.html" id="btn-next" class="btn ready" style="text-align:center;">下一關 ▶</a>
+      <button id="btn-restart" class="ready">🔄 再一次</button>
       <a href="../index.html" id="btn-home2" class="btn" style="text-align:center;">🏠 返回入口</a>
     </div>
   </div>
@@ -156,10 +158,12 @@
 
 <script type="module">
 import { progress } from '../data/progress.js';
+queueMicrotask(()=>{ const g=document.getElementById('nd-goals-t01'); if(g)g.innerHTML=starGoalsHtml('t01'); });   // v3.2 開始就看得到三個目標
 import { getLevel } from '../data/levels-manifest.js';
 import { InputManager } from '../core/input.js';
 import { UI } from '../core/ui.js';
 import { sfx } from '../core/audio.js';
+import { starGoalsHtml, starResultHtml } from '../core/stars.js';   // v3.2 星等
 
 const LEVEL = getLevel('t01');
 progress.migrateLegacy();
@@ -338,6 +342,7 @@ function finishQuiz(){
     metrics:{ correctCount, totalQuestions:currentQuiz.length, checklistDone:true } });
   if(passed){
     document.getElementById('pass-score').textContent = '本次成績：'+correctCount+' / '+currentQuiz.length+' 題正確';
+    { const sr=globalThis.__ndStarResult; globalThis.__ndStarResult=null; document.getElementById('pass-stars').innerHTML=sr&&sr.id==='t01'?starResultHtml(sr):''; }   // v3.2 星等
     document.getElementById('screen-pass').hidden = false;
     gpScreen = 'pass'; sfx.play('finish');
   } else {
@@ -368,7 +373,7 @@ function refreshGpFocus(idx=0){
   } else if(gpScreen==='quiz'){
     gpIds = quizLocked ? ['btn-quiz-next'] : currentQuiz[quizIndex].options.map((_,i)=>'opt-'+i);
   } else if(gpScreen==='pass'){
-    gpIds = ['btn-restart','btn-home2'];
+    gpIds = ['btn-next','btn-restart','btn-home2'];
   } else if(gpScreen==='fail'){
     gpIds = ['btn-retry','btn-home'];
   } else gpIds = [];

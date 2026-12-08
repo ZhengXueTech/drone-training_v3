@@ -148,11 +148,13 @@ body.site-dusk .v3-strip,body.site-dusk .v3-news,body.site-dusk .v3-hero h1,body
 <body>
 <canvas id="bg" aria-hidden="true"></canvas><div id="bg-shade"></div>
 <header class="v3-top">
-  <span class="v3-brand"><span class="v3-logo"></span>NEWDRONE <small style="font-weight:500;font-size:13px;color:var(--sub);letter-spacing:0">v3</small></span>
+  <span class="v3-brand"><span class="v3-logo"></span>NEWDRONE <small style="font-weight:500;font-size:13px;color:var(--sub);letter-spacing:0">v3.4</small></span>
   <nav aria-label="主選單">
     <a href="pages/controller-wizard.html">搖桿設定</a>
     <button id="b-theme" title="切換遊戲畫面主題"></button>
     <button id="b-snd" title="音樂與音效（整台電腦記住）"></button>
+    <button id="b-set" title="音量、畫質、視角鍵、起槳…（整台電腦記住）">⚙ 設定</button>   <!-- v3.2（2026-12-06） -->
+    <button id="b-flog" title="這台電腦最近的飛行紀錄，可下載 CSV">📒 飛行紀錄</button>   <!-- v3.3（2026-12-06） -->
     <a href="pages/about.html">關於</a>
   </nav>
 </header>
@@ -182,6 +184,7 @@ body.site-dusk .v3-strip,body.site-dusk .v3-news,body.site-dusk .v3-hero h1,body
   <div class="quick">
     <a class="btn pri" id="b-start" href="levels/t01-checklist.html">開始體驗</a>
     <a class="btn sec sm" href="pages/my-ball.html">⚽ 我的球機</a>
+    <a class="btn sec sm" href="pages/arena-style.html">🏟️ 球場與球門</a>   <!-- v3.4（2026-12-07） -->
     <a class="btn sec sm" href="pages/garage.html">🔧 機庫</a>
     <a class="btn sec sm" href="pages/report.html">📊 我的成績</a>
     <a class="btn sec sm" href="pages/cert.html">🏅 我的證書</a>
@@ -399,8 +402,11 @@ import('./core/audio.js').then(async({sfx})=>{
   const lab=()=>{ $('st-snd').textContent=sfx.enabled?'🔊 音效 開':'🔇 音效 關'; $('b-snd').textContent=sfx.enabled?(mu.musicPlaying()?'🔊 ♪ '+mu.musicTrackName():'🔊 音樂'):'🔇 音樂'; };   // 11-30 四首輪流：播放中顯示曲名
   setInterval(lab,2000);
   $('b-snd').addEventListener('click',()=>{ sfx.toggle(); lab(); if(sfx.enabled){ sfx.play('click'); mu.musicStart(); } else mu.musicStop(); });
-  lab(); mu.musicAuto();
+  lab(); mu.musicAuto(); addEventListener('nd-settings',lab);   // v3.2：⚙ 設定改了聲音，按鈕的字跟著變
 }).catch(()=>{});
+/* v3.2（2026-12-06）⚙ 設定視窗（core/settings-panel.js）；關掉後更新音效按鈕的字 */
+$('b-set').addEventListener('click',()=>import('./core/settings-panel.js').then(m=>m.openSettings()));
+$('b-flog').addEventListener('click',()=>import('./core/flight-log.js').then(m=>m.openFlightLog()));
 /* 班級登入（2026-11-29 老師：按了沒反應）：沒掃過班級 QR 的電腦（公開版沒有雲端網址）→ 問老師代碼，
    用中心網址（data/cloud-config.json 的 profilesUrl）走跟 QR 一樣的流程 ?gas=&cls=（&room=）；已經連上班級就直接開登入框 */
 $('b-login').addEventListener('click',async()=>{

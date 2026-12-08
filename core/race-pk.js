@@ -12,6 +12,7 @@
    成績記在 nd.progress['race-pk']（最快完賽秒數＝分數，越少越好）。
    ============================================================ */
 import * as THREE from 'three';
+import { camK } from './comfort.js';   // v3.3 防暈模式
 import { Engine } from './engine.js';
 import { InputManager } from './input.js';
 import { Drone } from './physics.js';
@@ -31,6 +32,7 @@ import { seats as seatSvc } from '../data/seats.js';
 import { itemStations, createItemBoxes, rollItem, ITEM_INFO } from './items.js';   // 2026-10-12 🎁 道具站
 import { PART_TYPES, loadBuild, partOf, specOf, buildLabel, BASE_DRAIN, enduranceSec, DEFAULT_BUILD } from '../data/parts.js';
 import { dropToGround } from './arming.js';   // 2026-11-29 倒數期間飛機就停在地上
+globalThis.__ndCountdownSelf=true;   // v3.2（2026-12-06 老師）倒數跟起槳分開：按開始就倒數，GO 就開跑，沒起槳的飛機停在地上（core/arming.js 不再凍時間等起槳）
 
 export const TRACKS=[
   {id:'race-playground',name:'操場入門'},{id:'race-forest',name:'森林峽谷'},{id:'race-city',name:'城市高樓'},
@@ -197,7 +199,7 @@ function setPaneCam(k,m){ camMode[k]=m; const c=cams[k]; c.fov=m==='fpv'?95:m===
 function cyclePaneCam(k){ setPaneCam(k,PK_CAMS[(PK_CAMS.indexOf(camMode[k])+1)%PK_CAMS.length]); paneMsg(humans[k],'📷 視角：'+CAM_LABELS[camMode[k]]); }
 function updateCam(cam,d){
   const sy=Math.sin(d.yaw), cy=Math.cos(d.yaw);
-  cam.position.lerp(_v.set(d.pos.x+sy*5,d.pos.y+2.4,d.pos.z+cy*5),0.12);
+  cam.position.lerp(_v.set(d.pos.x+sy*5,d.pos.y+2.4,d.pos.z+cy*5),camK(0.12));   // v3.3 防暈
   cam.lookAt(d.pos.x,d.pos.y+0.3,d.pos.z);
 }
 humans.forEach((si,k)=>{ const d=drones[si]; cams[k].position.set(d.pos.x+Math.sin(d.yaw)*5,d.pos.y+2.4,d.pos.z+Math.cos(d.yaw)*5); cams[k].lookAt(d.pos); });
@@ -273,7 +275,7 @@ function showCount(lab){
   if(lab===cdShown)return; cdShown=lab;
   if(!lab){ $cd.style.display='none'; return; }
   const n=lab==='GO!'?0:+lab;
-  $cd.style.display='flex'; $cd.innerHTML=`<div class="num" style="color:${['#22c55e','#facc15','#facc15','#ef4444'][n]}">${lab}</div>`;
+  $cd.style.display='flex'; $cd.innerHTML=`<div style="font:900 120px/1 system-ui,-apple-system,&quot;Microsoft JhengHei&quot;,sans-serif;-webkit-text-stroke:3px rgba(8,16,30,.85);paint-order:stroke;color:${n===0?'#34D3A6':'#fff'}">${lab}</div>`;   // v3.2 統一倒數樣式（不發光、不彈跳）
   sfx.play(n===0?'go':'beep');
 }
 function trackName(){ return (TRACKS.find(t=>t.id===T.levelId)||{name:T.title}).name; }

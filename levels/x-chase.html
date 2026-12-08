@@ -355,7 +355,7 @@ function finishGame(){
     :tagCount>=2?'B':'C';
   const emoji={S:'🥇',A:'🥈',B:'🥉',C:'💪'}[grade];
   progress.record('x-chase',{completed:true,score:Math.floor(score),
-    metrics:{tagCount,bestCombo,efficiencyPerMin:efficiency},...ch.recordFields()});
+    metrics:{tagCount,bestCombo,efficiencyPerMin:efficiency,diff:pDiff},...ch.recordFields()});
   ui.showModal({title:'挑戰結束 · '+emoji+' '+grade,
     html:`<p>🏆 總得分：<b>${Math.floor(score)} 分</b><br>
       🏷 總標記次數：${tagCount} 次　🔥 最高 Combo：×${bestCombo}<br>

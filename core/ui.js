@@ -9,7 +9,13 @@ import { rewriteButtons, patchBackLinks } from './nav-flow.js';
 import { getHand, toggleHand, handLabel } from './hand.js';   // 2026-10-10 暫停選單切換美國手／日本手
 import { siteTheme } from './v3-site.js';   // v3：關卡面板跟著主題換樣式
 import { sfx } from './audio.js';
-import { openReport } from './report-issue.js';   // 2026-12-04 暫停選單「🐞 回報問題」（載入時就開始記錯誤）
+import { openReport } from './report-issue.js';
+import { openSettings } from './settings-panel.js';
+import { starResultHtml } from './stars.js';
+import { coachHtml } from './flight-log.js';   // v3.3 飛行小教練   // v3.2 結算星等
+export const RETRY_LABEL='🔄 再一次';
+import { canReplay, openReplay } from './replay-any.js';   // v3.2 結算「🎬 回放」   // v3.2（2026-12-06）暫停選單「⚙ 設定」
+import './auto-quality.js';   // v3.2 自動畫質（卡頓時依序減看台、陰影、解析度）   // 2026-12-04 暫停選單「🐞 回報問題」（載入時就開始記錯誤）
 import './idle-home.js';   // 2026-12-04 展場：沒人操作 60 秒自動回首頁   // 2026-11-29 暫停選單統一有「音效」開關
 import { YawHold } from './gp-hold.js';                          // 2026-10-06 左搖桿左右推住＝確認／返回（沒有 A、B 鍵的遙控器用）   // 2026-10-05 關卡動線（離開回原分頁、下一關）
 
@@ -124,8 +130,16 @@ export class UI{
      不傳這個參數＝跟改動前完全一樣（既有暫停/結算等呼叫端零影響）。 */
   showModal({title,html='',buttons=[],align,summary,tags,rules,settings}){
     const keepFocus=this._keepFocus; this._keepFocus=null;
+    const orig={title,html,buttons,align,summary,tags,rules,settings};
+    // v3.2（2026-12-06）星等：剛寫完成績（core/stars.js）後的第一個「不是暫停」的視窗＝結算，最上面加星等區塊
+    { let pre=''; const ok=!/暫停|設定/.test(String(title));
+      const sr=globalThis.__ndStarResult; if(sr&&ok&&Date.now()-sr.at<4000){ globalThis.__ndStarResult=null; pre+=starResultHtml(sr); }   // v3.2 結算星等
+      const c=globalThis.__ndCoach; if(c&&ok&&Date.now()-c.at<4000){ globalThis.__ndCoach=null; pre+=coachHtml(c); }   // v3.3 飛行小教練（星等下面）
+      if(pre){ html=pre+(html||''); orig.html=html; } }   // 回放回來重開也保留
     this.closeModal(); this.modalTitle=String(title||'');
     // 關卡動線：「返回入口」改成回原本的關卡分頁，結算多「下一關」，暫停多「回關卡列表／回首頁」（core/nav-flow.js）
+    // v3.4c（2026-12-07）統一結算畫面：各關「再挑戰／再試一次／再玩一次／重來／再跑一次…」一律叫「🔄 再一次」（暫停選單的「重新開始」不動）
+    if(!/暫停|設定/.test(String(title)))buttons=buttons.map(b=>b&&(b.id==='b-retry'||b.id==='b-again'||(b.id==='b-restart'&&/^重來$/.test(b.label||'')))?{...b,label:RETRY_LABEL}:b);
     let navAdded=[]; try{ const r=rewriteButtons(title,buttons); buttons=r.buttons; navAdded=r.added; }catch{}
     // 暫停選單自動多一顆「🎮 按鍵圖」（有接手把才加）：全站共用，關卡不用各自寫
     if(/暫停/.test(title)&&!buttons.some(b=>b.id==='b-keys')){
@@ -152,6 +166,10 @@ export class UI{
       const at=buttons.findIndex(b=>navAdded.includes(b.id)||b.id==='b-keys'||b.id==='b-hand'||b.id==='b-audio');
       buttons=at<0?[...buttons,cb]:[...buttons.slice(0,at),cb,...buttons.slice(at)];
     }
+    // v3.2（2026-12-06）全站：暫停選單「⚙ 設定」（音量、畫質、視角鍵、起槳…）；關掉回到這個暫停選單，關卡不中斷
+    if(/暫停/.test(title)&&!buttons.some(b=>b.id==='b-settings'))buttons=[...buttons,{id:'b-settings',label:'⚙ 設定',onClick:()=>openSettings({ui:this,onBack:()=>this.showModal(orig)})}];
+    // v3.2（2026-12-06）結算「🎬 回放」：剛玩完（core/replay-any.js 剛剛有在錄）跳出的非暫停、非設定視窗，加一顆回放；離開回放回到這個視窗
+    if(!/暫停|設定/.test(title)&&canReplay()&&!buttons.some(b=>b.id==='b-replay'))buttons=[...buttons,{id:'b-replay',label:'🎬 回放',onClick:()=>openReplay(()=>this.showModal(orig))}];
     // 2026-12-04 全站：暫停選單「🐞 回報問題」（放最後，不擠到常用鈕）
     if(/暫停/.test(title)&&!buttons.some(b=>b.id==='b-report'))buttons=[...buttons,{id:'b-report',label:'🐞 回報問題',onClick:()=>openReport()}];
     if(summary!=null||settings)return this._showPanel({title,html,buttons,align,summary,tags,rules,settings:settings||[],navAdded,keepFocus});
@@ -179,6 +197,10 @@ export class UI{
     const hintOf=r=>{ try{ return typeof r.hint==='function'?(r.hint(r.value)||''):(r.hint||''); }catch{ return ''; } };
     const rowHtml=r=>`<div class="np-row" id="row-${r.id}" data-nf="1"><span class="np-l">${esc(r.label)}</span><div class="np-opts">${r.options.map((o,i)=>
       `<button id="opt-${r.id}-${i}" class="${String(o.v)===String(r.value)?'on':''}"${o.disabled?' disabled':''}>${esc(o.label)}</button>`).join('')}</div><div class="np-hint">${hintOf(r)}</div></div>`;
+    // v3.2（2026-12-06）設定列有 group：分組，每組一個可以點開的區塊；一次只開一組（點開一組，其他自動收起來）
+    const grouped=settings.some(r=>r.group);
+    const groupHtml=()=>{ const gs=[]; for(const r of settings){ const g=r.group||'其他'; let x=gs.find(q=>q.g===g); if(!x)gs.push(x={g,rows:[]}); x.rows.push(r); }
+      return gs.map((x,i)=>`<details class="np-rules np-grp" id="np-grp-${i}" data-nf="1"${i===0?' open':''}><summary>${esc(x.g)}（${x.rows.length} 項）</summary>${x.rows.map(rowHtml).join('')}</details>`).join(''); };
     const bg=document.createElement('div');
     bg.className='nd-modal-bg'+(align==='top'?' nd-modal-bg--top':'');
     bg.innerHTML=`<div class="nd-modal nd-panel"><h1>${title}</h1>
@@ -186,7 +208,7 @@ export class UI{
       ${tags&&tags.length?`<div class="np-tags">${tags.map(t=>`<span>${t}</span>`).join('')}</div>`:''}
       ${html||''}
       ${rules?`<details class="np-rules" id="np-rules" data-nf="1"><summary>📖 規則說明（點開看完整規則）</summary>${rules}</details>`:''}
-      ${settings.length?`<div class="np-set"><div class="np-h">⚙ 設定</div>${settings.map(rowHtml).join('')}</div>`:''}
+      ${settings.length?`<div class="np-set"><div class="np-h">⚙ 設定</div>${grouped?groupHtml():settings.map(rowHtml).join('')}</div>`:''}
       <div class="np-go">${prim?`<button id="${prim.id}" data-nf="1">${prim.label}</button>`:''}
         ${rest.length?`<div class="btns" style="width:100%;margin-top:4px">${rest.map(b=>`<button id="${b.id}" data-nf="1">${b.label}</button>`).join('')}</div>`:''}</div></div>`;
     document.body.appendChild(bg);
@@ -195,6 +217,9 @@ export class UI{
     settings.forEach(r=>r.options.forEach((o,i)=>{ const el=document.getElementById(`opt-${r.id}-${i}`);
       el&&el.addEventListener('click',()=>ui._pickOpt(r,i)); }));
     // 2026-12-04 老師：設定太多時（例如足球 3v3 在 720p 螢幕），開賽鈕會蓋住後面幾列 → 放不下才把第 5 列之後收進「更多設定」
+    if(grouped){ const gs=[...bg.querySelectorAll('.np-grp')];
+      gs.forEach(d=>d.addEventListener('toggle',()=>{ if(d.open)gs.forEach(o=>{ if(o!==d)o.open=false; });
+        const f=this._focusBtns[this._focusIdx]; this._keepPanelFocus=f; this.gpSetFocus([f],0); })); }
     { const md=bg.querySelector('.nd-panel'), rows=[...bg.querySelectorAll('.np-set > .np-row')];
       if(md&&rows.length>4&&md.scrollHeight>md.clientHeight+4){
         const more=document.createElement('details'); more.className='np-rules np-more'; more.id='np-more'; more.dataset.nf='1';
@@ -254,7 +279,7 @@ export class UI{
     if(!this._focusBtns.length)return;
     try{ sessionStorage.setItem('nd.gp.carry',String(Date.now())); }catch{}   // 見 input.js gpCarryMark：換頁後還按著的確認鍵不算新的一下
     { const fid=this._focusBtns[this._focusIdx]; if(this._panel&&fid&&fid.startsWith('row-')){ this._rowStep(fid,1); return; }
-      if(this._panel&&(fid==='np-rules'||fid==='np-more')){ const d=document.getElementById(fid); if(d)d.open=!d.open; return; } }
+      if(this._panel&&(fid==='np-rules'||fid==='np-more'||String(fid).startsWith('np-grp'))){ const d=document.getElementById(fid); if(d)d.open=!d.open; return; } }
     document.getElementById(this._focusBtns[this._focusIdx])?.click();
   }
   /* 每幀（modal 開啟時）：把 pollMenu 事件轉為焦點移動 */
@@ -292,7 +317,7 @@ export class UI{
     }else{
     if(m.y>0||m.x>0)this.gpNav(1);
     if(m.y<0||m.x<0)this.gpNav(-1);
-    if(m.confirm){ if(this._panel&&(fid==='np-rules'||fid==='np-more')){ const d=document.getElementById(fid); if(d)d.open=!d.open; } else this.gpConfirm(); }
+    if(m.confirm){ if(this._panel&&(fid==='np-rules'||fid==='np-more'||String(fid).startsWith('np-grp'))){ const d=document.getElementById(fid); if(d)d.open=!d.open; } else this.gpConfirm(); }
     }
     // 左搖桿（偏航）往右推住＝確認、往左推住＝返回（跟按 B 一樣送出 Esc）。要先回中才計時，暫停當下手還推著不會誤觸
     try{ const gp=this.input.gamepads&&this.input.gamepads()[0];

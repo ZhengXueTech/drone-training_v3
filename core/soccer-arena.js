@@ -26,12 +26,19 @@ import { strikerRibbonOn, setStrikerRibbon } from './drone-soccer-cage.js';
 
 globalThis.__ndSoccerArena=true;   // 2026-12-02 讓 drone-styles.js 知道這頁是足球場（前鋒緞帶只在球場出現）
 const KEY='nd.settings.soccerGfx';
+/* v3.4（2026-12-07 老師定）球場樣式：arena＝現在的競技場（預設）／inflatable＝充氣球場（綠草皮白線、紅藍充氣管＋白中柱、一般體育館背景，沒有看台觀眾）
+   只換外觀；物理、場地大小、球門都不動。經典畫質（classic）時一律用原本的經典場地。 */
+const STYLE_KEY='nd.settings.arenaStyle';
+export const ARENA_STYLES=[{v:'arena',label:'競技場（目前的）'},{v:'inflatable',label:'充氣球場'}];
+export function arenaStyle(){ try{ const v=localStorage.getItem(STYLE_KEY); return ARENA_STYLES.some(o=>o.v===v)?v:'arena'; }catch{ return 'arena'; } }
+export function setArenaStyle(v){ try{ localStorage.setItem(STYLE_KEY,v); }catch{} rebuildArena(); }
 const mmss=t=>{ const n=Math.ceil(Math.max(0,t)); return `${Math.floor(n/60)}:${String(n%60).padStart(2,'0')}`; };
 const LABEL={auto:'自動',high:'高',mid:'中',low:'低',classic:'經典'};
 const ORDER=['auto','high','mid','low','classic'];
 export function gfxSetting(){ try{ const v=localStorage.getItem(KEY); return ORDER.includes(v)?v:'auto'; }catch{ return 'auto'; } }
 export function gfxLevel(s=gfxSetting()){
   if(s!=='auto')return s;
+  if(globalThis.__ndGfxCap==='low')return 'low';   // v3.2 自動畫質（core/auto-quality.js）卡頓時把看台降到最少
   const touch=(()=>{ try{ return matchMedia('(pointer:coarse)').matches; }catch{ return false; } })();
   const vr=/OculusBrowser|Quest|Pico|Wolvic/i.test(navigator.userAgent||'');
   return (touch||vr||innerWidth<900)?'low':'mid';
@@ -198,14 +205,124 @@ function buildArena(scene,deco,lvl){
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,F.FH+1.3),steel); pole.position.set(0,(F.FH+1.3)/2,sz*(HL+1.5)); deco.add(pole); }
 }
 
+/* ── v3.4 充氣球場（參考老師貼的教育科技盃、FAI 世錦賽、校際賽照片；不放任何品牌字樣）── */
+function turfTexture(){
+  const W=512, H=1024, c=document.createElement('canvas'); c.width=W; c.height=H; const g=c.getContext('2d');
+  const n=12; for(let i=0;i<n;i++){ g.fillStyle=i%2?'#2f9b3e':'#36a847'; g.fillRect(0,i*H/n,W,H/n+1); }   // 割草條紋
+  let seed=77; const rnd=()=>((seed=(seed*1664525+1013904223)>>>0)/4294967296);
+  g.fillStyle='rgba(0,0,0,.05)'; for(let i=0;i<5000;i++)g.fillRect(rnd()*W,rnd()*H,2,2);                 // 草的細點
+  g.strokeStyle='#ffffff'; g.lineWidth=7; g.strokeRect(10,10,W-20,H-20);
+  g.beginPath(); g.moveTo(10,H/2); g.lineTo(W-10,H/2); g.stroke();
+  g.beginPath(); g.arc(W/2,H/2,92,0,Math.PI*2); g.stroke();
+  g.fillStyle='#fff'; g.beginPath(); g.arc(W/2,H/2,7,0,Math.PI*2); g.fill();
+  const gz=((HL-F.GZ)/F.FL)*H; g.lineWidth=5;                                                           // 禁區（球門前）
+  g.strokeRect(W*0.22,10,W*0.56,gz*1.35); g.strokeRect(W*0.22,H-10-gz*1.35,W*0.56,gz*1.35);
+  const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=4; return t;
+}
+const INF_TUBES=[];   // 充氣管（給 fadeTubes 用）
+const _fa=new THREE.Vector3(), _fb=new THREE.Vector3(), _fc=new THREE.Vector3();
+function segDist(p,a,b){ _fa.subVectors(b,a); const L2=_fa.lengthSq(); let t=L2>0?_fb.subVectors(p,a).dot(_fa)/L2:0; t=Math.max(0,Math.min(1,t)); return _fc.copy(a).addScaledVector(_fa,t).distanceTo(p); }
+function fadeTubes(){   // 每幀：鏡頭離某根管子 0.9 m 內，那根變半透明，不擋視線
+  if(!INF_TUBES.length)return; const cam=globalThis.__ndEngine?.camera; if(!cam)return;
+  for(const t of INF_TUBES){ const d=segDist(cam.position,t.a,t.b), near=d<0.9, mat=t.m.material;
+    if(near!==!!mat.transparent){ mat.transparent=near; mat.opacity=near?0.28:1; mat.depthWrite=!near; mat.needsUpdate=true; } }
+}
+function buildInflatable(scene,deco,lvl){
+  const low=lvl==='low'; INF_TUBES.length=0;
+  scene.background=new THREE.Color(0xd9dde2); scene.fog=null;
+  deco.add(new THREE.HemisphereLight(0xffffff,0x8a8f96,1.25));
+  const key=new THREE.DirectionalLight(0xffffff,1.0); key.position.set(4,10,-3); deco.add(key);
+  const fill=new THREE.DirectionalLight(0xfff4e0,0.35); fill.position.set(-5,6,6); deco.add(fill);
+  // 體育館（12/7 晚老師：「哪邊像體育館？」→ 加木地板、雙色牆、高窗、籃球架、鋼構屋頂與燈；都是平的顏色不發光）
+  const RW=24, RL=30, RH=8.5;
+  const wood=(()=>{ const c=document.createElement('canvas'); c.width=512; c.height=512; const g=c.getContext('2d');
+    for(let i=0;i<16;i++){ g.fillStyle=['#c8935a','#bf8a52','#d29d63','#c48e56'][i%4]; g.fillRect(0,i*32,512,32); g.fillStyle='rgba(0,0,0,.12)'; g.fillRect(0,i*32,512,1.5);
+      for(let k=0;k<3;k++){ const x=((i*137+k*211)%512); g.fillRect(x,i*32,1.5,32); } }
+    const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(RW/4,RL/4); return t; })();
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(RW,RL),new THREE.MeshStandardMaterial({map:wood,roughness:.55}));
+  floor.rotation.x=-Math.PI/2; floor.position.y=-0.004; deco.add(floor);
+  { const lines=new THREE.MeshBasicMaterial({color:0xf2f2f2}), y=-0.002, L=(w,h,x,z)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),lines); m.rotation.x=-Math.PI/2; m.position.set(x,y,z); deco.add(m); };
+    L(0.06,26,-7.5,0); L(0.06,26,7.5,0); L(15,0.06,0,-13); L(15,0.06,0,13);                      // 籃球場外框（白線）
+    if(!low){ const c=new THREE.Mesh(new THREE.RingGeometry(1.75,1.81,48),lines); c.rotation.x=-Math.PI/2; c.position.y=y; deco.add(c); } }
+  const wallLow=new THREE.MeshStandardMaterial({color:0x7f9bb8,roughness:.9}), wallUp=new THREE.MeshStandardMaterial({color:0xefeae0,roughness:.95});
+  const walls=[[RL,-RW/2,0,Math.PI/2],[RL,RW/2,0,-Math.PI/2],[RW,0,-RL/2,0],[RW,0,RL/2,Math.PI]];
+  for(const [w,x,z,ry] of walls){
+    const lo=new THREE.Mesh(new THREE.PlaneGeometry(w,2.4),wallLow); lo.position.set(x,1.2,z); lo.rotation.y=ry; deco.add(lo);
+    const up=new THREE.Mesh(new THREE.PlaneGeometry(w,RH-2.4),wallUp); up.position.set(x,2.4+(RH-2.4)/2,z); up.rotation.y=ry; deco.add(up); }
+  const ceil=new THREE.Mesh(new THREE.PlaneGeometry(RW,RL),new THREE.MeshStandardMaterial({color:0x3b4048,roughness:.9}));
+  ceil.rotation.x=Math.PI/2; ceil.position.y=RH; deco.add(ceil);
+  // 高窗（兩側長牆一排）
+  { const winM=new THREE.MeshBasicMaterial({color:0xdfeefa}), frM=new THREE.MeshStandardMaterial({color:0x8a8f96});
+    for(const sx of [-1,1])for(let z=-12;z<=12.01;z+=3){ const g=new THREE.Group();
+      const w=new THREE.Mesh(new THREE.PlaneGeometry(2.3,1.5),winM); g.add(w);
+      if(!low)for(const dx of [-0.58,0,0.58]){ const f=new THREE.Mesh(new THREE.PlaneGeometry(0.05,1.5),frM); f.position.set(dx,0,0.005); g.add(f); }
+      g.position.set(sx*(RW/2-0.02),5.3,z); g.rotation.y=sx>0?-Math.PI/2:Math.PI/2; deco.add(g); } }
+  // 籃球架（兩端牆上）：白板、橘色框、籃框
+  for(const sz of [-1,1]){ const g=new THREE.Group();
+    const bd=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.05,0.04),new THREE.MeshStandardMaterial({color:0xfafafa})); g.add(bd);
+    const sq=new THREE.Mesh(new THREE.PlaneGeometry(0.59,0.45),new THREE.MeshBasicMaterial({color:0xff6a00})); sq.position.set(0,-0.2,0.025); g.add(sq);
+    const sq2=new THREE.Mesh(new THREE.PlaneGeometry(0.51,0.37),new THREE.MeshBasicMaterial({color:0xfafafa})); sq2.position.set(0,-0.2,0.027); g.add(sq2);
+    const rim=new THREE.Mesh(new THREE.TorusGeometry(0.23,0.012,8,32),new THREE.MeshStandardMaterial({color:0xff5a00})); rim.rotation.x=Math.PI/2; rim.position.set(0,-0.45,0.26); g.add(rim);
+    const arm=new THREE.Mesh(new THREE.BoxGeometry(0.08,0.08,1.2),new THREE.MeshStandardMaterial({color:0x5a606a})); arm.position.set(0,0.1,-0.62); g.add(arm);
+    g.position.set(0,3.4,sz*(RL/2-1.25)); g.rotation.y=sz>0?Math.PI:0; deco.add(g); }
+  // 鋼構屋頂樑＋吊燈（平的白色圓盤）
+  { const beamM=new THREE.MeshStandardMaterial({color:0x8d939b,roughness:.6}), lampM=new THREE.MeshBasicMaterial({color:0xfbfbf6});
+    for(let z=-12;z<=12.01;z+=4){ const bm=new THREE.Mesh(new THREE.BoxGeometry(RW,0.35,0.22),beamM); bm.position.set(0,RH-0.35,z); deco.add(bm);
+      if(!low)for(let x=-8;x<=8.01;x+=4){ const l=new THREE.Mesh(new THREE.CylinderGeometry(0.32,0.38,0.18,16),lampM); l.position.set(x,RH-0.8,z); deco.add(l); } } }
+  // 牆上的掛鐘（一般體育館都有）
+  if(!low){ const ck=new THREE.Group(); ck.add(new THREE.Mesh(new THREE.CircleGeometry(0.45,32),new THREE.MeshBasicMaterial({color:0xffffff})));
+    const rimc=new THREE.Mesh(new THREE.RingGeometry(0.45,0.5,32),new THREE.MeshBasicMaterial({color:0x222222})); ck.add(rimc);
+    for(const [len,ang] of [[0.3,0.6],[0.22,-1.6]]){ const h=new THREE.Mesh(new THREE.PlaneGeometry(0.03,len),new THREE.MeshBasicMaterial({color:0x111111})); h.position.set(Math.sin(ang)*len/2,Math.cos(ang)*len/2,0.01); h.rotation.z=-ang; ck.add(h); }
+    ck.position.set(RW/2-0.03,6.9,0); ck.rotation.y=-Math.PI/2; deco.add(ck); }
+  // 綠色人工草皮＋白線
+  const flr=new THREE.Mesh(new THREE.PlaneGeometry(F.FW,F.FL),new THREE.MeshStandardMaterial({map:turfTexture(),roughness:.95}));
+  flr.rotation.x=-Math.PI/2; flr.position.y=0.002; deco.add(flr);
+  // 黑色網子（照片上是深色網）
+  const netM=new THREE.MeshBasicMaterial({color:0x111111,transparent:true,opacity:0.05,side:THREE.DoubleSide,depthWrite:false});
+  [[F.FW,F.FH,[0,F.FH/2,-HL],0,0],[F.FW,F.FH,[0,F.FH/2,HL],0,Math.PI],[F.FL,F.FH,[-HW,F.FH/2,0],0,Math.PI/2],[F.FL,F.FH,[HW,F.FH/2,0],0,-Math.PI/2],[F.FW,F.FL,[0,F.FH,0],-Math.PI/2,0]]
+    .forEach(([w,h,p,rx,ry])=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),netM); m.position.set(...p); m.rotation.set(rx,ry,0); deco.add(m); });
+  if(!low){ const gl=new THREE.LineBasicMaterial({color:0x1a1a1a,transparent:true,opacity:0.32}); const pts=[], st=0.12;
+    for(let x=-HW;x<=HW+1e-6;x+=st)for(const z of [-HL,HL])pts.push(x,0,z,x,F.FH,z);
+    for(let z=-HL;z<=HL+1e-6;z+=st)for(const x of [-HW,HW])pts.push(x,0,z,x,F.FH,z);
+    for(let y=st;y<F.FH;y+=st){ for(const z of [-HL,HL])pts.push(-HW,y,z,HW,y,z); for(const x of [-HW,HW])pts.push(x,y,-HL,x,y,HL); }
+    for(let x=-HW;x<=HW+1e-6;x+=st)pts.push(x,F.FH,-HL,x,F.FH,HL);
+    for(let z=-HL;z<=HL+1e-6;z+=st)pts.push(-HW,F.FH,z,HW,F.FH,z);
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3)); deco.add(new THREE.LineSegments(g,gl)); }
+  // 充氣管：藍半場（-Z）藍、紅半場（+Z）紅、中線白柱＋白橫樑。管子在網子外側，不碰飛行區
+  const R=Math.min(0.17,F.FW*0.06), seg=low?10:18, o=R*0.9;   // 12/7 晚：0.24→0.17，比較不擋鏡頭
+  const M={blue:new THREE.MeshStandardMaterial({color:0x1f5fd1,roughness:.42}),red:new THREE.MeshStandardMaterial({color:0xd7262f,roughness:.42}),white:new THREE.MeshStandardMaterial({color:0xf2f4f6,roughness:.42})};
+  // 每根管子自己一份材質：鏡頭靠太近（被管子擋住）時那根變半透明（INF_TUBES＋fadeTubes）
+  const tube=(a,b,col)=>{ const d=new THREE.Vector3().subVectors(b,a), L=d.length(); const m=new THREE.Mesh(new THREE.CylinderGeometry(R,R,L,seg,1,true),M[col].clone());
+    m.position.copy(a).lerp(b,0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.clone().normalize()); deco.add(m); INF_TUBES.push({m,a:a.clone(),b:b.clone()}); };
+  const joint=(p,col)=>{ const m=new THREE.Mesh(new THREE.SphereGeometry(R,seg,Math.max(6,seg/2)),M[col].clone()); m.position.copy(p); deco.add(m); INF_TUBES.push({m,a:p.clone(),b:p.clone()}); };
+  const X=HW+o, Z=HL+o, y0=R, y1=F.FH+R*0.6, V=(x,y,z)=>new THREE.Vector3(x,y,z);
+  for(const [sz,col] of [[-1,'blue'],[1,'red']]){
+    for(const y of [y0,y1]){
+      tube(V(-X,y,sz*Z),V(X,y,sz*Z),col);                                  // 端線
+      for(const sx of [-1,1])tube(V(sx*X,y,sz*Z),V(sx*X,y,0),col);          // 長邊（到中線）
+      for(const sx of [-1,1])joint(V(sx*X,y,sz*Z),col); }
+    for(const sx of [-1,1])tube(V(sx*X,y0,sz*Z),V(sx*X,y1,sz*Z),col);       // 角柱
+    tube(V(-X*0.999,y1,sz*Z*0.5),V(X*0.999,y1,sz*Z*0.5),col);              // 屋頂橫樑（半場中間）
+  }
+  for(const sx of [-1,1]){ tube(V(sx*X,y0,0),V(sx*X,y1,0),'white'); joint(V(sx*X,y0,0),'white'); joint(V(sx*X,y1,0),'white'); }   // 白色中柱
+  tube(V(-X,y1,0),V(X,y1,0),'white');                                        // 白色中線橫樑
+  // 計分板（像場邊的電視螢幕；不發光）
+  board=makeBoard(); drawBoard(true);
+  for(const sz of [-1,1]){ const frame=new THREE.Group();
+    frame.add(new THREE.Mesh(new THREE.PlaneGeometry(2.4,0.9),board.mat));
+    const back=new THREE.Mesh(new THREE.BoxGeometry(2.55,1.05,0.08),new THREE.MeshStandardMaterial({color:0x15181d,roughness:.5})); back.position.z=-0.05; frame.add(back);
+    frame.position.set(0,F.FH+1.1,sz*(HL+1.6)); frame.rotation.y=sz>0?Math.PI:0; deco.add(frame);
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,F.FH+1.1,8),new THREE.MeshStandardMaterial({color:0x6b7280})); pole.position.set(0,(F.FH+1.1)/2,sz*(HL+1.7)); deco.add(pole); }
+}
+
 /* ── 註冊給 systems/soccer.js ── */
 setArenaHook({
   build(scene,deco){
     SCENE=scene; DECO=deco; const lvl=gfxLevel();
     if(lvl==='classic'){ board=null; buildClassicDeco(deco,scene); return; }
-    buildArena(scene,deco,lvl);
+    if(arenaStyle()==='inflatable')buildInflatable(scene,deco,lvl); else buildArena(scene,deco,lvl);
   },
-  goals(goals,scene,deco){ GOALS=goals; addGoalGlow(); }
+  goals(goals,scene,deco){ GOALS=goals; addGoalGlow(); updSigns(); }
 });
 function addGoalGlow(){
   if(!GOALS)return;
@@ -221,23 +338,26 @@ export function rebuildArena(){
   if(!SCENE||!DECO)return;
   for(const o of [...DECO.children]){ DECO.remove(o); o.traverse?.(x=>{ x.geometry?.dispose?.(); if(x.material){ (Array.isArray(x.material)?x.material:[x.material]).forEach(m=>{ m.map?.dispose?.(); m.dispose?.(); }); } }); }
   const lvl=gfxLevel(); lastDrawn='';
-  if(lvl==='classic'){ board=null; buildClassicDeco(DECO,SCENE); } else buildArena(SCENE,DECO,lvl);
+  if(lvl==='classic'){ board=null; buildClassicDeco(DECO,SCENE); } else if(arenaStyle()==='inflatable')buildInflatable(SCENE,DECO,lvl); else buildArena(SCENE,DECO,lvl);
   addGoalGlow();
 }
 function cycleGfx(){ const s=gfxSetting(); const n=ORDER[(ORDER.indexOf(s)+1)%ORDER.length]; try{ localStorage.setItem(KEY,n); }catch{} rebuildArena(); }
 
 /* ── 計分板讀分數：HUD 的 setProgress／setTimer／setMission ── */
 const _sp=HUD.prototype.setProgress, _st=HUD.prototype.setTimer, _sm=HUD.prototype.setMission;
-HUD.prototype.setProgress=function(t){ const m=/(?:藍|A)\s*(\d+)\s*:\s*(\d+)\s*(?:紅|B)/.exec(t||''); if(m){ boardState.a=+m[1]; boardState.b=+m[2]; drawBoard(); }
+/* v3.3 球門記分牌：紅方球門（+Z，A 隊攻）顯示 A＝藍方分數；藍方球門（-Z）顯示 B＝紅方分數。關卡有送比分（setProgress「藍 n:n 紅」或 setBoard）才顯示數字 */
+let signsLive=false;
+function updSigns(){ if(!GOALS||!signsLive)return; for(const g of GOALS)g.sign?.setScore(g.z>0?boardState.a:boardState.b); }
+HUD.prototype.setProgress=function(t){ const m=/(?:藍|A)\s*(\d+)\s*:\s*(\d+)\s*(?:紅|B)/.exec(t||''); if(m){ boardState.a=+m[1]; boardState.b=+m[2]; drawBoard(); signsLive=true; updSigns(); }
   hudInfo.extra=String(t||'').replace(/(?:藍|A)\s*\d+\s*:\s*\d+\s*(?:紅|B)/,'').trim(); return _sp.apply(this,arguments); };
 HUD.prototype.setTimer=function(t){ boardState.t=(t==null?null:t); drawBoard(); return _st.apply(this,arguments); };
 HUD.prototype.setMission=function(t){ const m=/第\s*(\d+)\s*[節局]/.exec(t||''); if(m){ boardState.set=+m[1]; drawBoard(); } hudInfo.mission=String(t||''); return _sm.apply(this,arguments); };
 /* 2026-12-04 多人分割畫面（pvp 2 人以上）沒有 HUD → 關卡直接把比分、時間、節數送進計分板（新增的平行入口，既有 HUD 流程不變） */
-export function setBoard({a,b,t,set}={}){ let ch=false;
+export function setBoard({a,b,t,set}={}){ let ch=false; if(a!=null||b!=null){ signsLive=true; }
   if(a!=null&&a!==boardState.a){ boardState.a=a; ch=true; } if(b!=null&&b!==boardState.b){ boardState.b=b; ch=true; }
   if(set!=null&&set!==boardState.set){ boardState.set=set; ch=true; }
   const tt=t==null?null:Math.ceil(t); if(tt!==(boardState.t==null?null:Math.ceil(boardState.t))){ boardState.t=t; ch=true; } else boardState.t=t;
-  if(ch)drawBoard(); }
+  if(ch)drawBoard(); updSigns(); }
 const _smo=HUD.prototype.setModes;
 HUD.prototype.setModes=function(f,c){ hudInfo.flight=f; hudInfo.cam=c; return _smo.apply(this,arguments); };
 const _pl=InputManager.prototype.player;
@@ -261,8 +381,11 @@ UI.prototype.showModal=function(args){
       {id:'gfx',label:'🖥️ 畫質',value:gfxSetting(),options:ORDER.map(k=>({v:k,label:k==='auto'?'自動（'+LABEL[gfxLevel('auto')]+'）':LABEL[k]})),
         hint:v=>({auto:'依裝置自動選',high:'發光、觀眾最多，電腦要夠力',mid:'一般電腦',low:'平板、舊電腦、VR',classic:'原本的場地'})[v],
         onChange:v=>{ try{ localStorage.setItem(KEY,v); }catch{} rebuildArena(); }},
+      {id:'astyle',label:'🏟️ 球場樣式',value:arenaStyle(),options:ARENA_STYLES.map(o=>({v:o.v,label:o.label})),
+        hint:v=>v==='inflatable'?'綠草皮、紅藍充氣框、一般體育館（只換外觀）':'競技場：桁架球籠、看台觀眾、LED 計分板',
+        onChange:v=>setArenaStyle(v)},
       {id:'ribbon',label:'🎗 前鋒緞帶',value:strikerRibbonOn()?'1':'0',options:[{v:'0',label:'關'},{v:'1',label:'開'}],
-        hint:()=>'FAI 規則：主辦單位可以要求前鋒在機底掛緞帶，方便辨認。這裡只是外觀，不影響飛行和得分',
+        hint:()=>'FAI 規則：主辦單位可以要求前鋒在機底掛緞帶，方便辨認（自己隊色）。這裡只是外觀，不影響飛行和得分',
         onChange:v=>setStrikerRibbon(v==='1')}];
     let html=args.html||'';
     if(FIELD_SETUP.preset==='fida')html=`<div style="border:2px solid #f97316;background:rgba(249,115,22,.15);border-radius:10px;padding:8px 12px;margin-bottom:8px;color:#fed7aa;line-height:1.6;font-size:13px">
@@ -309,13 +432,13 @@ body.nd-arena-hud #ar-hud{display:block;}
 #ar-score .mid b{display:block;font-size:20px;color:#fff;}
 #ar-sub{position:absolute;left:50%;top:66px;transform:translateX(-50%);color:#e6f7ff;font-size:12px;background:rgba(5,8,15,.7);border-radius:8px;padding:2px 10px;white-space:nowrap;}
 #ar-sub:empty{display:none;}
-#ar-panel{position:absolute;left:8px;top:96px;width:178px;background:rgba(5,8,15,.78);border:1px solid rgba(34,211,238,.45);border-left:4px solid #22d3ee;border-radius:8px;padding:6px 9px;color:#cfefff;font-size:11.5px;line-height:1.75;}
+#ar-panel{display:none!important;position:absolute;left:8px;top:96px;width:178px;background:rgba(5,8,15,.78);border:1px solid rgba(34,211,238,.45);border-left:4px solid #22d3ee;border-radius:8px;padding:6px 9px;color:#cfefff;font-size:11.5px;line-height:1.75;}
 #ar-panel h4{margin:0 0 2px;font:900 11px 'Arial Black',sans-serif;color:#22d3ee;letter-spacing:1px;}
 #ar-panel b{color:#fff;}
 #ar-sticks{position:absolute;left:8px;bottom:88px;display:flex;gap:8px;align-items:flex-end;background:rgba(5,8,15,.78);border:1px solid rgba(34,211,238,.45);border-radius:8px;padding:6px 8px;}
 #ar-sticks .pad{width:56px;height:56px;border:3px solid #11161f;outline:2px solid #4a566b;outline-offset:-5px;border-radius:50%;position:relative;background:radial-gradient(circle at 50% 45%,#3a4558,#202836);}   /* 2026-11-29 跟新的手把示意圖同一套：搖桿座＋立體搖桿頭 */
 #ar-sticks .pad i{position:absolute;width:16px;height:16px;margin:-8px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff,#cfd6e2 60%,#8b95a8);border:1px solid #0d1118;left:50%;top:50%;}
-#ar-sticks .ch{font:11px 'Share Tech Mono',monospace;color:#9fc3d8;line-height:1.5;min-width:64px;}
+#ar-sticks .ch{font:12px system-ui,'Microsoft JhengHei',sans-serif;font-variant-numeric:tabular-nums;color:#9fc3d8;line-height:1.5;min-width:64px;}
 #ar-sticks .ch b{color:#fff;display:inline-block;width:38px;text-align:right;}
 @media (max-width:760px){ #ar-panel{display:none;} #ar-sticks{display:none;} #ar-score .n{font-size:18px;} }
 body.nd-touch #ar-sticks, body.nd-portrait #ar-sticks, body.nd-portrait #ar-panel{display:none;}`;
@@ -329,6 +452,7 @@ $ah.innerHTML=`<div id="ar-score"><div class="tm b">BLUE <span class="n" id="ar-
 const $=id=>document.getElementById(id), pct=v=>`${v>=0?'+':''}${Math.round((v||0)*100)}%`;
 function hudTick(){
   requestAnimationFrame(hudTick);
+  if(arenaStyle()==='inflatable')fadeTubes(); else if(INF_TUBES.length)INF_TUBES.length=0;
   const on=gfxLevel()!=='classic'&&!!SCENE; document.body&&document.body.classList.toggle('nd-arena-hud',on);
   if(!on||!$('ar-a'))return;
   const {a,b,t,set}=boardState;
@@ -339,6 +463,8 @@ function hudTick(){
   const P=FIELD_PRESETS[FIELD_SETUP.preset];
   const html=`🎮 <b>${hudInfo.flight||'—'}</b><br>📷 視角 <b>${hudInfo.cam||'—'}</b><br>🧭 定高 <b>${hold}</b><br>📐 <b>${FIELD_SETUP.preset==='fida'?'FIDA 8×4×3':'FAI 6×3×3'}</b>　🥅 <b>${FIELD.GY.toFixed(1)} m</b>`;
   if($('ar-pinfo').innerHTML!==html)$('ar-pinfo').innerHTML=html;
+  // v3.1（2026-12-06）：DRONE INFO 不再另外一塊，定高與場地併進左上資訊卡（模式、視角資訊卡本來就有）
+  { const xi=$('nd-xinfo'); if(xi){ const t=`定高 ${hold}｜${FIELD_SETUP.preset==='fida'?'FIDA 8×4×3':'FAI 6×3×3'}｜球門高 ${FIELD.GY.toFixed(1)} m`; if(xi.textContent!==t)xi.textContent=t; } }
   const p=hudInfo.inp;
   if(p&&(p.device==='gamepad'||p.device==='keyboard')){ $('ar-sticks').style.display='';
     const jp=getHand()==='1', lv=jp?p.pitch:p.throttle, rv=jp?p.throttle:p.pitch;   // 日本手：左桿上下＝前後

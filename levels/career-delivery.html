@@ -49,7 +49,7 @@
 <body>
 <canvas id="c"></canvas>
 <div id="cargo-bar"><span id="cargo-txt">🎂 蛋糕 100%</span><div class="trk"><div class="fill" id="cargo-fill"></div></div>
-  <div class="shake" title="晃動"><i id="shake-fill"></i></div></div>
+  <div class="shake" title="晃動"><i id="shake-fill"></i></div><div id="shake-t" style="font-size:12px;margin-top:2px;opacity:.9">晃動：穩</div></div>
 <div id="frame"><i></i><i></i><i></i><i></i><div class="lab" id="frame-lab"></div><div class="bar"><b id="frame-bar"></b></div></div>
 <div id="cambox"><span id="camlbl">📷 相機畫面</span></div>
 <div id="ver">NEWDRONE 職業線・外送 v1.2</div>
@@ -65,6 +65,7 @@ import { buildBasicField, makeHeadingBeacon } from '../core/world.js';
 import { buildDroneStyle, DRONE_STYLES, taskDroneGet } from '../core/drone-styles.js';
 import { sfx } from '../core/audio.js';
 import { progress } from '../data/progress.js';
+import { starState } from '../core/stars.js';   // v3.4c 每天的星等
 import { getLevel } from '../data/levels-manifest.js';
 import { Challenge } from '../core/challenge.js';
 import { startPanel } from '../core/start-panel.js';
@@ -454,7 +455,7 @@ function showIntro(){
     pre:[{id:'day',label:'📅 第幾天',value:String(dayIdx),
       options:DAYS.map((d,i)=>({v:String(i),label:(d.soon?'🔜 ':i+1>un?'🔒 ':(b[d.n]?.delivered?'✅ ':''))+`第${d.n}天 ${d.title.replace('（即將推出）','')}`})),
       hint:v=>{ const d=DAYS[+v]; if(d.soon)return '即將推出';
-        if(+v+1>un)return '先把前一天送達才會開放'; const bb=b[d.n]; return d.tip+(bb?`　｜最佳：${bb.grade} 級・完整度 ${bb.integrity}%`:''); },
+        if(+v+1>un)return '先把前一天送達才會開放'; const bb=b[d.n]; const sb=starState(LEVEL_ID,'d'+d.n).best; return d.tip+(bb?`　｜最佳：${bb.grade} 級・完整度 ${bb.integrity}%`:'')+(sb?`・${'★'.repeat(sb)}`:''); },   // v3.4c 每一天分開記星等
       onChange:v=>{ dayIdx=+v; }}],
     diffs:[{v:'easy',label:'🌱 初級',hint:'貨物比較耐晃・陣風小・時間多'},{v:'med',label:'⚡ 中級',hint:'標準'},{v:'hard',label:'💀 高級',hint:'貨物很嬌貴・陣風大'}],
     startLabel:'📱 看客人訊息',onStart:d=>{ pDiff=d; const dd=DAYS[dayIdx];
@@ -540,7 +541,6 @@ function showReview(ok,reason){
     if(!prev||rank[grade]>rank[prev.grade]||(rank[grade]===rank[prev.grade]&&avg>prev.integrity)){ b[day.n]={delivered:true,grade,integrity:avg,diff:pDiff}; progress.setSetting(KEY,b); } }
   progress.record(LEVEL_ID,{completed:ok,score:ok?Math.round(delivered.reduce((s,d)=>s+d.integrity,0)):0,
     metrics:{day:day.n,grade,integrity:Math.round(integrity),hits,hardLands,steadyPct:steady,time:Math.round(tSec)},...ch.recordFields()});
-  const stars={S:'⭐⭐⭐⭐',A:'⭐⭐⭐',B:'⭐⭐',C:'⭐',D:''}[grade];
   const reviewTxt=ok?({S:'客人：「完全沒晃到！下次還找你們。」',A:'客人：「很好，謝謝！」',B:'客人：「有一點點歪，還可以啦。」',C:'客人：「嗯……有點慘，但還是謝謝。」'})[grade]
     :`送件失敗：${reason}`;
   const coach=[];
@@ -558,7 +558,7 @@ function showReview(ok,reason){
       ${worst.length?`<div style="margin-top:6px;opacity:.85">最晃的時刻：${worst.map(w=>Math.round(w.t)+' 秒').join('、')}</div>`:''}
       <div style="margin-top:8px;padding:8px 10px;background:rgba(255,255,255,.06);border-radius:8px">🧑‍🏫 ${coach.join('<br>')}</div></div></div>${day.campus&&photos.length?`<div class="rv-photos">${photos.map(p=>`<figure>${p.url?`<img src="${p.url}" alt="${p.name}">`:''}${p.name}・${p.score} 分</figure>`).join('')}</div>`:''}`;
   const nextOk=ok&&dayIdx<4;
-  ui.showModal({title:ok?`第${day.n}天 完成 · ${grade} 級 ${stars}`:`第${day.n}天 · 送件失敗`,html,
+  ui.showModal({title:ok?`第${day.n}天 完成 · ${grade} 級`:`第${day.n}天 · 送件失敗`,html,
     buttons:[
       {id:'b-learn',label:'📖 真實世界怎麼做',onClick:()=>showKnowledgeCard(ui,LEVEL_ID,()=>showReview(ok,reason))},
       ...(nextOk?[{id:'b-next',label:`第${day.n+1}天 ▶`,onClick:()=>{ dayIdx++; showBrief(); }}]:[]),
@@ -646,6 +646,7 @@ engine.start((dt,simStarted)=>{
     cargoTxt.textContent=`${GOODS[day.goods].icon} ${GOODS[day.goods].name} ${pct}%`+(day.stops.length>1?`　第 ${Math.min(stopIdx+1,day.stops.length)}/${day.stops.length} 單`:'');
     cargoFill.style.width=pct+'%'; cargoFill.style.background=pct>70?'#4ade80':pct>40?'#facc15':'#f87171';
     shakeFill.style.width=Math.min(100,aS/T*70)+'%'; shakeFill.style.background=aS>T?'#f87171':aS>T*0.6?'#facc15':'#4ade80';
+    { const st=document.getElementById('shake-t'), tx='晃動：'+(aS>T?'✗ 太晃':aS>T*0.6?'有點晃':'✓ 穩'); if(st&&st.textContent!==tx)st.textContent=tx; }   // v3.3 不只看顏色
     hud.setTimer(day.time?Math.max(0,timeLeft):tSec);
     if(!day.campus){
     const nm=pad===PADS.balcony?'7 樓陽台（粉紅停機墊）':pad===PADS.alley?'巷子最裡面（低飛鑽進去）':pad===PADS.house?'林小姐家前院':pad===PADS.park?'公園野餐':'巷口公司';

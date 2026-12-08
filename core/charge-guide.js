@@ -8,6 +8,11 @@
 import * as THREE from 'three';
 
 let el=null;
+/* v3.2（2026-12-06）老師實測：第四關換到第二段（陣風）後，第一段的「⚡ 充電站」標籤還浮在空中（充電站已經拿掉了）。
+   標籤跟著電池系統：這一套電池超過半秒沒有更新（關卡換段、換了新的電池）＝藏起來。 */
+const _guides=new Set();
+(function sweep(){ const now=performance.now(); for(const G of _guides){ if(G.labels&&now-G.seen>500)for(const s of G.labels)if(s.visible)s.visible=false; }
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(sweep); })();
 function say(t,warn){
   if(!el){ el=document.createElement('div'); el.style.cssText='position:fixed;left:50%;top:40%;transform:translateX(-50%);z-index:58;pointer-events:none;display:none;font:700 17px system-ui,"Microsoft JhengHei",sans-serif;padding:9px 16px;border-radius:12px;background:rgba(8,16,30,.9);color:#fff;border:1px solid #facc15;max-width:min(90vw,560px);text-align:center'; document.body.appendChild(el); }
   el.textContent=t; el.style.borderColor=warn?'#f87171':'#facc15'; el.style.display='block';
@@ -25,6 +30,7 @@ export function chargeGuide(bat,dt,pos,simStarted){
   if(!bat.chargers||!bat.chargers.length)return;
   const G=bat._guide||(bat._guide={t:0,low:0,shown:false,labels:null,wasCharging:false});
   const eng=globalThis.__ndEngine;
+  G.seen=performance.now(); _guides.add(G); if(G.labels)for(const s of G.labels)if(!s.visible)s.visible=true;
   if(!G.labels&&eng&&eng.scene){
     G.labels=bat.chargers.filter(c=>c.pos).map(c=>{ const s=label(); s.position.set(c.pos.x,c.pos.y+1.3,c.pos.z); eng.scene.add(s); return s; });
   }

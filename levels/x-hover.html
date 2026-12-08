@@ -125,6 +125,14 @@ function setZoneScale(r){
   zoneDisc.scale.set(r,r,r); groundRing.scale.set(r,1,r);
   hoverRing.scale.set(r,1,r); zoneCyl.scale.set(r,1,r);
 }
+let _zoneTag=null;   // v3.3 不只看顏色：畫面上方常駐「✓ 圈內／✗ 圈外」
+function setZoneTag(inside,show){
+  if(!_zoneTag){ _zoneTag=document.createElement('div'); _zoneTag.id='nd-zone-tag';
+    _zoneTag.style.cssText='position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:20;padding:4px 14px;border-radius:999px;font:700 16px system-ui,"Microsoft JhengHei",sans-serif;background:rgba(8,16,30,.8);border:2px solid;pointer-events:none';
+    document.body.appendChild(_zoneTag); }
+  _zoneTag.style.display=show?'block':'none';
+  const tx=inside?'✓ 圈內':'✗ 圈外'; if(_zoneTag.textContent!==tx){ _zoneTag.textContent=tx; _zoneTag.style.color=inside?'#4ade80':'#f87171'; _zoneTag.style.borderColor=inside?'#4ade80':'#f87171'; }
+}
 function setZoneColor(inside){
   const col=inside?0x22c55e:0xef4444, op=inside?0.10:0.08;
   zoneDiscMat.color.setHex(col); zoneDiscMat.opacity=op;
@@ -177,7 +185,7 @@ hud.attachTouch(input);
 
 /* ── Intro／暫停／結算 ── */
 function showIntro(){   // 2026-10-11 統一開始畫面格式
-  engine.simStarted=false; playing=false;
+  engine.simStarted=false; playing=false; if(_zoneTag)_zoneTag.style.display='none';
   startPanel(ui,{levelId:'x-hover',title:'🎯 情境體驗 · 懸停挑戰',ch,style:{get:()=>styleIdx,set:i=>{ styleIdx=i; rebuildMesh(); }},
     summary:'停在地面圓圈正上方，風會把你吹走、圓圈會越縮越小。',
     tags:['⏱ 60 秒','✅ 圈內 +10/秒','❌ 圈外 −20/秒'],
@@ -222,7 +230,7 @@ function showPauseModal(){
 }
 function finishGame(){
   if(finished)return;
-  finished=true; playing=false; sfx.play('finish');
+  finished=true; playing=false; sfx.play('finish'); setZoneTag(true,false);
   const stability=Math.round((timeIn/GAME_TIME)*100);
   const grade=stability>=90?'S':stability>=75?'A':stability>=50?'B':'C';
   const emoji={S:'🥇',A:'🥈',B:'🥉',C:'💪'}[grade];
@@ -275,6 +283,7 @@ engine.start((dt,simStarted)=>{
     const dist=Math.hypot(drone.pos.x,drone.pos.z);
     lastInside=insideZone; insideZone=dist<=zoneR;
     setZoneColor(insideZone);
+    setZoneTag(insideZone,true);
     if(insideZone){ score+=PTS_IN*dt; timeIn+=dt; }
     else{ score=Math.max(0,score-PTS_OUT*dt); timeOut+=dt; }
     if(!insideZone&&lastInside){ hud.toast('⚠ 出圈 -20分/秒','warn'); sfx.play('warn'); }

@@ -17,7 +17,8 @@ import * as THREE from 'three';
 import { rollGroundEffect, dampInput, triggerAnomaly as _triggerAnomaly } from './anomaly.js';
 import { bump } from '../feedback.js';
 import { powerStep } from './power.js';
-import { armPhysics, armReset } from '../arming.js';   // 2026-11-29 起槳／停槳
+import { armPhysics, armReset } from '../arming.js';
+import { addGoalSign } from '../goal-sign.js';   // v3.3 球門記分牌   // 2026-11-29 起槳／停槳
 
 /* ── FAI F9A-B 場地常數（公尺）── */
 export const FIELD={
@@ -171,19 +172,25 @@ export function buildSoccerField(scene){
   if(_arenaHook)_arenaHook.build(scene,deco); else buildClassicDeco(deco,scene);
   // 球門環（直立於 XY 平面、開口朝 Z——基本版已驗證勿加 rotation.x）
   const goals=[];
-  [{z:-F.GZ,col:0x2266ff,em:0x001155},{z:F.GZ,col:0xff2233,em:0x550011}].forEach(d=>{
+  // v3.3（2026-12-06 老師定）：環改淡色帶一點隊伍色＋上緣弧形記分牌（core/goal-sign.js，顯示攻這個門那隊的分數）；碰撞不變
+  [{z:-F.GZ,col:0xbcd0f4,em:0x0a1a3a,team:0x2a6bff,label:'藍方球門',sub:'紅方得分'},{z:F.GZ,col:0xf4c7c2,em:0x3a0a0a,team:0xff2a2a,label:'紅方球門',sub:'藍方得分'}].forEach(d=>{
     const torus=new THREE.Mesh(new THREE.TorusGeometry(F.GR,F.GT,20,64),
-      new THREE.MeshStandardMaterial({color:d.col,emissive:d.em,emissiveIntensity:0.45,metalness:.25,roughness:.55}));   // 2026-11-21：降低自發光、少反光（看久不刺眼）
+      new THREE.MeshStandardMaterial({color:d.col,emissive:d.em,emissiveIntensity:0.35,metalness:.15,roughness:.45}));   // 2026-11-21：降低自發光、少反光（看久不刺眼）
     // FAI F9A-B：環軸向厚度上限 10cm（徑向 15cm 由 D1/D2 幾何決定）
     // → 圓管 torus 沿 Z 壓扁 10/15（SC4 Vol F9 2026 對照，2026-07-20 查證）
     torus.scale.z=10/15;
     torus.position.set(0,F.GY,d.z); scene.add(torus);
-    const gl=new THREE.PointLight(d.col,0.3,1.5);   // 2026-11-21：1.5→0.3，環內不再亮成一圈白光 gl.position.set(0,F.GY,d.z); scene.add(gl);
-    const wl=F.FH-F.GY;
+    const gl=new THREE.PointLight(d.team,0.3,1.5);   // 2026-11-21：1.5→0.3，環內不再亮成一圈白光
+    gl.position.set(0,F.GY,d.z); scene.add(gl);   // v3.3（12/7）修：這行以前被寫進上一行的註解裡沒執行，燈一直在場地中央地板；顏色改用隊色
+    // 吊線：v3.3（12/7）改成從環頂往上吊，不再從環中心穿過洞口和數字盒
+    const wy=F.GY+F.GR+F.GT, wl=Math.max(0.05,F.FH-wy);
     const wire=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,wl,4),
       new THREE.MeshBasicMaterial({color:0x334455}));
-    wire.position.set(0,F.GY+wl/2,d.z); scene.add(wire);
-    goals.push({mesh:torus,light:gl,z:d.z});
+    wire.position.set(0,wy+wl/2,d.z); scene.add(wire);
+    // 球門環會慢慢自轉（關卡 rotation.z），記分牌另外放一個不轉的群組，位置／壓扁比例跟環一樣
+    const holder=new THREE.Group(); holder.position.copy(torus.position); scene.add(holder);
+    const sign=addGoalSign(holder,{torus,team:d.z>0?'red':'blue',GI:F.GR-F.GT,GO:F.GR+F.GT,depth:F.GT*2*torus.scale.z});   // 外觀可選（扁平寬環／細框／圓管）
+    goals.push({mesh:torus,light:gl,z:d.z,sign});
   });
   if(_arenaHook&&_arenaHook.goals)_arenaHook.goals(goals,scene,deco);
   return goals;
@@ -504,6 +511,16 @@ function crossR(d,gz,dir){
   }
   return best;
 }
+/* v3.4（2026-12-07 老師：追蹤視角常常被球場擋住）：追蹤鏡頭的目標點夾在球籠裡面，
+   不會跑到網子、充氣管、桁架、看台外面去；靠牆時鏡頭會自動拉近，不會被擋。只改鏡頭，不改物理。 */
+export function clampCamInField(v,m=0.14){
+  const F=FIELD;
+  v.x=Math.max(-F.HW+m,Math.min(F.HW-m,v.x));
+  v.z=Math.max(-F.HL+m,Math.min(F.HL-m,v.z));
+  v.y=Math.max(0.15,Math.min(F.FH-m,v.y));
+  return v;
+}
+
 export function checkGoal(d,{strict=false}={}){
   const F=FIELD;
   if(d.role!=='striker'||d.mustReturn)return null;

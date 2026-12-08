@@ -435,19 +435,20 @@ export function buildSoccerCage({tint=0x3399ff,team=null,scale=1,tail=0xffffff,s
   // （v3：機頭黃色小三角拿掉——老師 11/17：有尾燈就分得出前後）
 
   mergeStatic(g,props);                     // v3 效能：不會動的零件依材質合併，一顆球從約 50 個繪製呼叫降到 20 個左右
-  if(ribbon&&striker)g.add(makeStrikerRibbon(tail));   // 2026-12-02 前鋒緞帶（只外觀；合併之後才加，因為它每幀會動）
+  if(ribbon&&striker)g.add(makeStrikerRibbon(team&&TEAM_COLORS[team]?TEAM_COLORS[team]:tint));   // 2026-12-02 前鋒緞帶（只外觀；合併之後才加，因為它每幀會動）；v3.4：顏色＝自己隊色
   if(scale&&scale!==1)g.scale.setScalar(scale);
   return g;
 }
 
 /* ── 2026-12-02 前鋒緞帶（FAI F9 2026 B.1.6：主辦單位「得」要求前鋒在機底掛緞帶或薄旗，方便辨認）──
    · 純外觀：不碰撞、不影響飛行或得分（得分看 soccer.js 的 role，不看外觀）。
-   · 只在足球場出現：drone-styles.js 只在有載入 soccer-arena.js 的頁面才要求；開關＝nd.settings.strikerRibbon（預設關）。
-   · 顏色＝前鋒尾燈色（對方隊色）。長 30 cm、寬 3 cm（規則沒定，取常見值）。
+   · 只在足球場出現：drone-styles.js 只在有載入 soccer-arena.js 的頁面才要求；開關＝nd.settings.strikerRibbon（v3.4 起預設開，'0'＝關）。
+   · 顏色＝前鋒「自己的隊色」（v3.4，2026-12-07 老師：依 FAI；規則沒定顏色，2025 FAI 世錦賽是紅隊前鋒掛紅緞帶）。
+     前鋒的環燈／尾燈仍是對方隊色（B.1.5）。長 30 cm、寬 3 cm（規則沒定，取常見值）。
    · 擺動：世界座標的簡單繩子（重力＋阻尼＋等長限制），在 onBeforeRender 更新，關卡不用改；
      分割畫面同一幀會畫好幾次，用時間間隔擋掉重複計算。 */
 const RIB_KEY='nd.settings.strikerRibbon';
-export function strikerRibbonOn(){ try{ return localStorage.getItem(RIB_KEY)==='1'; }catch{ return false; } }
+export function strikerRibbonOn(){ try{ return localStorage.getItem(RIB_KEY)!=='0'; }catch{ return true; } }   // v3.4 預設開
 const _ribbons=new Set(); globalThis.__ndRibbons=_ribbons;   // 測試用
 export function setStrikerRibbon(on){
   try{ localStorage.setItem(RIB_KEY,on?'1':'0'); }catch{}

@@ -5,7 +5,9 @@
    ============================================================ */
 'use strict';
 import { pickBest } from './score-rule.js';             // 2026-10-08：計時關卡（第 2～4 關）秒數越少越好
-import { ownerKeyOf, switchOwner } from './owner.js';   // 2026-10-06：共用的平板換人時，成績不混在一起
+import { ownerKeyOf, switchOwner } from './owner.js';
+import { evalStars } from '../core/stars.js';
+import { logFlight } from '../core/flight-log.js';   // v3.3 飛行紀錄＋飛行小教練（只存本機）   // v3.2（2026-12-06）星等：寫成績時一起算   // 2026-10-06：共用的平板換人時，成績不混在一起
 
 const K={ student:'nd.student',
           progress:id=>`nd.progress.${id}`,
@@ -107,6 +109,8 @@ export const progress={
       merged.bestByChallenge=m;
     }
     _set(K.progress(levelId),merged);
+    let _sr=null; try{ _sr=evalStars(levelId,result,old); }catch{}   // v3.2 星等（有定目標的關卡才算）
+    try{ logFlight(levelId,result,_sr); }catch{}   // v3.3 飛行紀錄
     _checkPerformanceBadges(levelId,merged);
     const _badges=_recheckMilestones();
     // Phase 9：有登入雲端就排進上傳佇列（沒登入、沒設定雲端＝什麼都不做，行為跟以前一樣）

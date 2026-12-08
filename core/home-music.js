@@ -52,7 +52,7 @@ export function musicPlaying(){ return !!timer; }
 export function musicStart(){
   if(timer||!sfx.enabled||!sfx._ensure())return;
   const c=sfx.ctx; master=c.createGain(); master.gain.setValueAtTime(0,c.currentTime); master.gain.linearRampToValueAtTime(0.9,c.currentTime+2);
-  master.connect(c.destination); nextT=c.currentTime+0.1; step=0;
+  master.connect(sfx.bus('music')||c.destination); nextT=c.currentTime+0.1; step=0;   // v3.2：接音樂音量
   try{ localStorage.setItem(TK,String((ti+1)%TRACKS.length)); }catch{}   // 下次打開從下一首開始
   timer=setInterval(schedule,150); schedule();
 }

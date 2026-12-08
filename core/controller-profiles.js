@@ -117,13 +117,42 @@ export function validateProfile(p){
   return null;
 }
 
+/* ── v3.1（2026-12-06）一支搖桿多組設定 ──
+   本機設定可以同一個搖桿識別（gp.id）存好幾組：第 1 組存在 key＝gp.id（跟舊版完全一樣，舊資料不用轉換），
+   第 2 組起存在 key＝gp.id+'#'+組號，設定檔多一欄 set（組號）。
+   套用規則（老師 12/6 定）：
+     · 同型號同時插好幾支（瀏覽器分不出是哪一支）→ 依插入順序：第 1 支套第 1 組、第 2 支套第 2 組…（組不夠就用選定的那組）
+     · 只插一支 → 用「更多設定」選的那組（nd.settings.gpSetPick），沒選過＝第 1 組
+   雲端、資料夾的設定檔只有一組，不受影響。 */
+const PICK='nd.settings.gpSetPick';
+export const setKey=p=>(p&&p.set>1)?p.id+'#'+p.set:p.id;
 export function listLocalProfiles(){ return Object.values(_readLocal()); }
 export function listFileProfiles(){ return Object.values(_file); }
-export function saveProfile(p){
+export function setsFor(id){ return Object.values(_readLocal()).filter(p=>p.id===id).sort((a,b)=>(a.set||1)-(b.set||1)); }
+export function pickedSet(id){ try{ return (JSON.parse(localStorage.getItem(PICK)||'{}')||{})[id]||1; }catch{ return 1; } }
+export function pickSet(id,n){ try{ const m=JSON.parse(localStorage.getItem(PICK)||'{}')||{}; if(n>1)m[id]=n; else delete m[id]; localStorage.setItem(PICK,JSON.stringify(m)); }catch{} _cfgCache.clear(); }
+/* opt.asNew：另存成新的一組（組號自動往下排） */
+export function saveProfile(p,opt={}){
   const err=validateProfile(p); if(err)throw new Error(err);
-  _readLocal()[p.id]={status:'local',...p}; _writeLocal();
+  const q={status:'local',...p};
+  if(opt.asNew){ const used=setsFor(p.id).map(x=>x.set||1); let n=1; while(used.includes(n))n++; q.set=n; }
+  if(!(q.set>1))delete q.set;
+  _readLocal()[setKey(q)]=q; _writeLocal();
+  return q;
 }
-export function deleteProfile(id){ delete _readLocal()[id]; _writeLocal(); }
+/* key：清單上那一份的 setKey（舊程式傳 gp.id 也對＝第 1 組） */
+export function deleteProfile(key){ const p=_readLocal()[key]; delete _readLocal()[key];
+  if(p&&pickedSet(p.id)===(p.set||1))pickSet(p.id,1); _writeLocal(); }
+function _connected(){ try{ return [...(navigator.getGamepads?.()||[])].filter(Boolean); }catch{ return []; } }
+function _localFor(gp){
+  const L=setsFor(gp.id); if(!L.length)return null;
+  const same=_connected().filter(g=>g.id===gp.id).sort((a,b)=>a.index-b.index);
+  const want=pickedSet(gp.id), pick=L.find(x=>(x.set||1)===want)||L[0];
+  if(same.length>1){ const r=same.findIndex(g=>g.index===gp.index); if(r>=0&&r<L.length)return L[r]; }
+  return pick;
+}
+/* 校準值也分組存（兩支同型號的中立點不一樣） */
+export function calKey(gp){ if(!gp)return ''; const p=_localFor(gp); return p?setKey(p):gp.id; }
 export function setFileProfiles(list){
   _file={};
   for(const p of (list||[])) if(!validateProfile(p)) _file[p.id]=p;
@@ -143,11 +172,11 @@ export function setDraftProfile(p){ _draft=p||null; _cfgCache.clear(); }
 export function profileFor(gp){
   if(!gp)return null;
   if(_draft&&_draft.id===gp.id)return _draft;
-  return _readLocal()[gp.id]||_cloud[gp.id]||_file[gp.id]||null;
+  return _localFor(gp)||_cloud[gp.id]||_file[gp.id]||null;
 }
 export function profileSource(gp){
   if(!gp)return null;
-  return _readLocal()[gp.id]?'local':_cloud[gp.id]?'cloud':_file[gp.id]?'file':null;
+  return _localFor(gp)?'local':_cloud[gp.id]?'cloud':_file[gp.id]?'file':null;
 }
 
 /* 轉成 input.js 既有的 cfg 形狀（gpAxis／gpBtn 直接吃） */
@@ -184,7 +213,7 @@ export function importProfiles(text){
   for(const p of list){
     const err=validateProfile(p);
     if(err){ bad.push((p&&p.name)||'（未命名）'+'：'+err); continue; }
-    _readLocal()[p.id]={...p,status:p.status||'local'}; ok++;
+    const q={...p,status:p.status||'local'}; if(!(q.set>1))delete q.set; _readLocal()[setKey(q)]=q; ok++;
   }
   _writeLocal();
   return {ok,bad};

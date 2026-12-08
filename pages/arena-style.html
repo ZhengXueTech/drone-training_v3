@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<!-- newdrone 無人機飛行模擬器 © 2026 何政學（新北市立中正國民中學）｜授權 CC BY-NC-SA 4.0（姓名標示─非商業性─相同方式分享），見 LICENSE.md；請保留本聲明 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEWDRONE｜球場與球門</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><text y='13' font-size='13'>🏟️</text></svg>">
+<!-- ============================================================
+     arena-style.html — 球場與球門（v3.4，2026-12-07 老師定：另外一頁，像「我的球機」那樣）
+     選：球場樣式（競技場／充氣球場）、球門樣式（扁平寬環／流線細框／圓管環）、
+         球門配色（亮隊色環＋紅數字／白環＋隊色數字／淡隊色環＋紅數字／淡隊色環＋隊色數字）、前鋒緞帶（開／關）。
+     左邊是真的足球場（core/systems/soccer.js buildSoccerField＋core/soccer-arena.js），選了馬上換。
+     設定存在這台裝置：nd.settings.arenaStyle／goalStyle／goalColor／strikerRibbon。只換外觀，不影響飛行和得分。
+     ============================================================ -->
+<script type="importmap">
+{ "imports": { "three": "../vendor/three-0.184.0/three.module.min.js" } }
+</script>
+<link rel="stylesheet" href="../core/v3-site.css">
+<style>
+  .wrap{max-width:1180px;margin:0 auto;padding:8px 24px 40px;display:flex;flex-wrap:wrap;gap:24px;}
+  .view{flex:1 1 520px;background:var(--card);border-radius:24px;overflow:hidden;position:sticky;top:12px;align-self:flex-start;height:min(520px,70vh);min-height:340px;}
+  .view canvas{width:100%;height:100%;display:block;position:absolute;inset:0;}
+  .view .cap{position:absolute;left:18px;bottom:14px;font-size:14px;color:#F2F6FB;background:rgba(6,14,28,.72);padding:4px 10px;border-radius:8px;}
+  .opts{flex:1 1 380px;display:flex;flex-direction:column;gap:18px;}
+  .grp{background:var(--card);border-radius:20px;padding:18px 20px;}
+  .grp h2{margin:0 0 4px;font-size:18px;font-weight:900;}
+  .grp p.n{margin:0 0 12px;font-size:13px;color:var(--sub);line-height:1.6;}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;}
+  .chip{background:var(--card2);border:2px solid var(--line);color:#F2F6FB;border-radius:12px;padding:10px 14px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;}
+  .chip small{display:block;font-weight:400;font-size:11px;color:var(--sub);}
+  .chip.on{border-color:var(--acc);background:#1f4673;}
+  .saved{font-size:14px;color:var(--acc);min-height:20px;}
+  .vbtns{position:absolute;right:12px;top:12px;display:flex;gap:6px;z-index:2;flex-wrap:wrap;justify-content:flex-end;}
+  .vbtns .chip{padding:6px 10px;font-size:13px;}
+  #ar-hud{display:none!important}   /* 足球場模組的比賽 HUD，這頁用不到 */
+</style>
+</head>
+<body>
+<header class="v3-top">
+  <a class="v3-brand" href="../index.html"><span class="v3-logo"></span>NEWDRONE</a>
+  <nav><a href="../index.html">← 回首頁</a></nav>
+</header>
+<section class="v3-hero sm">
+  <h1>球場與球門</h1>
+  <p>挑你喜歡的足球場和球門樣子。只換外觀，飛行、碰撞、得分都一樣。設定存在這台裝置上。</p>
+</section>
+<div class="wrap">
+  <div class="view"><canvas id="c"></canvas><div class="cap" id="cap"></div><div class="vbtns" id="vbtns"></div></div>
+  <div class="opts">
+    <div class="grp"><h2>🏟️ 球場樣式</h2><p class="n">競技場：桁架球籠、看台觀眾、LED 計分板。充氣球場：綠色草皮、紅藍充氣框，像比賽和體育館現場。</p><div class="chips" id="g-arena"></div></div>
+    <div class="grp"><h2>🥅 球門樣式</h2><p class="n">球門上方的黑色數字盒顯示「這個門被攻進幾球」（紅方球門顯示藍方的分數）。</p><div class="chips" id="g-gstyle"></div></div>
+    <div class="grp"><h2>🎨 球門配色</h2><p class="n">比賽現場的球門多半是整圈亮隊色、數字是紅色 LED。</p><div class="chips" id="g-gcolor"></div></div>
+    <div class="grp"><h2>🎗 前鋒緞帶</h2><p class="n">FAI 規則：主辦單位可以要求前鋒在機底掛緞帶，方便辨認。緞帶是自己隊色（前鋒的燈是對方隊色）。</p><div class="chips" id="g-rib"></div></div>
+    <div class="saved" id="saved"></div>
+  </div>
+</div>
+<footer class="v3-foot"><span>開發：新北市立中正國民中學 何政學教師｜推廣：新北市立中正國中自造教育及科技中心</span><span><a href="about.html" style="color:inherit">授權：CC BY-NC-SA 4.0（作者自主開發，歡迎各校非商業使用）</a></span></footer>
+
+<script type="module">
+import * as THREE from 'three';
+import { buildSoccerField, FIELD } from '../core/systems/soccer.js';
+import { arenaStyle, setArenaStyle, ARENA_STYLES } from '../core/soccer-arena.js';
+import { goalStyle, goalColor, setGoalLook, GOAL_STYLES, GOAL_COLORS } from '../core/goal-sign.js';
+import { buildSoccerCage, strikerRibbonOn, setStrikerRibbon } from '../core/drone-soccer-cage.js';
+import { applySiteTheme } from '../core/v3-site.js';
+applySiteTheme();
+
+const $=id=>document.getElementById(id);
+
+/* ── 3D：真的足球場 ── */
+const cv=$('c'), r=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+r.setPixelRatio(Math.min(2,devicePixelRatio));
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(42,1,0.05,120);
+const goals=buildSoccerField(scene);
+for(const g of goals)g.sign?.setScore(g.z>0?3:1);   // 示範分數：紅方球門被攻進 3 球、藍方 1 球
+// 兩台前鋒球機（掛緞帶）：紅隊在紅方半場往藍門飛、藍隊在藍方半場
+const strikers=[];
+for(const [team,z] of [['red',-0.9],['blue',0.9]]){
+  const b=buildSoccerCage({team,striker:true,ribbon:true,scale:(FIELD.BR||0.11)/0.556});   /* 跟足球場上一樣的真實比例 */ b.position.set(team==='red'?0.35:-0.35,FIELD.GY-0.1,z); scene.add(b); strikers.push(b); }
+const VIEWS=[{k:'goal',n:'球門特寫'},{k:'field',n:'整個球場'},{k:'striker',n:'前鋒'}];
+let view='goal', t0=performance.now();
+function camAt(now){
+  const a=(now-t0)/1000*0.25;
+  if(view==='goal'){ const z=FIELD.GZ, w=Math.sin(a*1.6)*0.55; cam.position.set(Math.sin(w)*1.5,FIELD.GY+0.12,z-Math.cos(w)*1.5); cam.lookAt(0,FIELD.GY+0.04,z); }   // 在紅方球門前左右慢慢擺
+  else if(view==='field'){ const R=Math.max(FIELD.FL,FIELD.FW)*1.45; cam.position.set(Math.sin(a)*R,FIELD.FH*1.25,Math.cos(a)*R); cam.lookAt(0,FIELD.FH*0.35,0); }
+  else { const s=strikers[0]; cam.position.set(s.position.x+Math.sin(a)*0.75,s.position.y+0.05,s.position.z+Math.cos(a)*0.75); cam.lookAt(s.position.x,s.position.y-0.12,s.position.z); }
+}
+function size(){ const w=cv.clientWidth,h=cv.clientHeight; r.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); }
+addEventListener('resize',size);
+let last=performance.now();
+r.setAnimationLoop(()=>{ const now=performance.now(), dt=Math.min(0.05,(now-last)/1000); last=now;
+  for(const g of goals)g.mesh.rotation.z+=dt*0.2;
+  strikers.forEach((b,i)=>{ b.position.y=FIELD.GY-0.1+Math.sin(now/700+i)*0.05; b.rotation.y+=dt*0.3*(i?-1:1); });
+  camAt(now); r.render(scene,cam); });
+
+/* ── 選項 ── */
+function chip(el,label,sub,on,fn){ const x=document.createElement('button'); x.className='chip'+(on?' on':'');
+  x.innerHTML=label+(sub?`<small>${sub}</small>`:''); x.onclick=fn; el.appendChild(x); }
+function paintViews(){ $('vbtns').innerHTML=''; VIEWS.forEach(v=>chip($('vbtns'),v.n,'',view===v.k,()=>{ view=v.k; t0=performance.now(); paintViews(); })); }
+function paint(){
+  for(const id of ['g-arena','g-gstyle','g-gcolor','g-rib'])$(id).innerHTML='';
+  const A=arenaStyle(), S=goalStyle(), C=goalColor(), R=strikerRibbonOn();
+  ARENA_STYLES.forEach(o=>chip($('g-arena'),o.label,'',A===o.v,()=>{ setArenaStyle(o.v); done(); }));
+  GOAL_STYLES.forEach(o=>chip($('g-gstyle'),o.label,'',S===o.v,()=>{ setGoalLook({style:o.v}); done(); }));
+  GOAL_COLORS.forEach(o=>chip($('g-gcolor'),o.label,'',C===o.v,()=>{ setGoalLook({color:o.v}); done(); }));
+  chip($('g-rib'),'開','預設',R,()=>{ setStrikerRibbon(true); done(); });
+  chip($('g-rib'),'關','',!R,()=>{ setStrikerRibbon(false); done(); });
+  const lab=(L,v)=>L.find(o=>o.v===v).label;
+  $('cap').textContent=`${lab(ARENA_STYLES,A)}・${lab(GOAL_STYLES,S)}・${lab(GOAL_COLORS,C)}・緞帶${R?'開':'關'}`;
+}
+function done(){ paint(); $('saved').textContent='✔ 已儲存，下次進足球場就是這個樣子。'; }
+size(); paint(); paintViews();
+</script>
+<script type="module" src="../core/gp-nav-boot.js"></script>
+</body>
+</html>

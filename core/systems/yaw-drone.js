@@ -42,6 +42,7 @@ export class YawDrone{
     this.pos=(opts.spawn?opts.spawn.clone():new THREE.Vector3(0,1.5,0));
     this.vel=new THREE.Vector3();
     this.yaw=opts.yaw??0;
+    this.__fwd=1; (globalThis.__ndDrones||(globalThis.__ndDrones=[])).push(this);   // v3.2 回放（core/replay-any.js）：這種機的機頭＝(sin yaw, cos yaw)
     this.prevZ=this.pos.z;
     this.bounds=opts.bounds||DEFAULT_BOUNDS;
     this.phys=opts.phys||YAW_PHYS_DEFAULT;

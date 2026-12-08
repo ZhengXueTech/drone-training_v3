@@ -50,7 +50,7 @@ progress.migrateLegacy();
 const lowQ=innerWidth<600;
 const engine=new Engine(document.getElementById('c'),{lowQuality:lowQ});
 const input=new InputManager();
-const hud=new HUD(LEVEL.hud);
+const hud=new HUD({...LEVEL.hud,liquidName:'機體耐久',liquidIcon:'🛡️'});   // v3.2：這條是撞障礙柱扣的耐久度，不是藥水（老師 12/6 實測看到「藥水」）
 const ui=new UI(input);
 const rig=new CameraRig(engine.camera,{pilotPositions:[
   new THREE.Vector3(12,1.7,10), new THREE.Vector3(-12,1.7,10), new THREE.Vector3(0,1.7,16)]});
@@ -359,7 +359,7 @@ engine.start((dt,simStarted)=>{
   const _windOn=engine.simStarted&&STAGE_NAMES[Math.max(0,guide.idx)]==='wind';
   hud.setWind(_windOn?wind.hudInfo():null,_windOn?wind.screenArrowDeg(drone.pos,engine.camera):null);
   hud.setTelemetry(drone.pos.y,drone.speed());
-  hud.setProgress(engine.simStarted?`階段 ${Math.max(0,guide.idx)+1}/2`:'');
+  hud.setProgress(engine.simStarted?`階段 ${Math.min(2,Math.max(0,guide.idx)+1)}/2`:'');
   const mapTargets=stageObjs.rings?stageObjs.rings.map((r,i)=>({pos:r.position,done:i<windIdx}))
     :stageObjs.goal?[{pos:stageObjs.goal.position,done:false}]:[];
   hud.drawMinimap(drone.pos,drone.yaw,BOUND,mapTargets,{route:true,landmarks:compassLandmarks});

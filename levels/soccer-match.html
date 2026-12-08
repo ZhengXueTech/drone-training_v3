@@ -39,6 +39,7 @@
 <div id="demo-ov"><div class="t">NEWDRONE 無人機足球 3v3<small>AI 對戰展示中</small></div><div class="go">按任一鍵・點一下畫面，開始挑戰！</div><div class="tip" id="demo-tip"></div></div>
 <script type="module">
 import * as THREE from 'three';
+import { camK } from '../core/comfort.js';   // v3.3 防暈模式
 import { Engine } from '../core/engine.js';
 import { InputManager } from '../core/input.js';
 import { HUD, DENSITY_LABELS } from '../core/hud.js';
@@ -46,13 +47,15 @@ import { UI } from '../core/ui.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
 import '../core/soccer-arena.js';   // 2026-10-11 足球場畫面升級（競技場外觀＋畫質選擇；物理規則不動）
 import { FIELD, TA, SOCCER_SEATS, SoccerDrone, buildSoccerField,
-         resolveCollisions, checkGoal, goalMiss, SOCCER_FEEL } from '../core/systems/soccer.js';
+         resolveCollisions, checkGoal, goalMiss, SOCCER_FEEL , clampCamInField } from '../core/systems/soccer.js';
 import { powerReset, powerAlerts, powerLabel } from '../core/systems/power.js';
 import { Replay } from '../core/replay.js';
 import { updateSoccerAI, AI_DIFF } from '../core/systems/ai.js';
 import { sfx } from '../core/audio.js';
 import { rumbleOn, setRumble } from '../core/feedback.js';
 import { progress } from '../data/progress.js';
+import { starGoalsHtml } from '../core/stars.js';   // v3.2 開始畫面「⭐ 目標」
+Object.defineProperty(globalThis,'__ndCountdown',{configurable:true,get:()=>!demo});   // v3.2 比賽類：按開始就 3、2、1、GO（跟起槳分開，老師 12/6）；展示模式（demo）不倒數
 import { getLevel } from '../data/levels-manifest.js';
 
 const LEVEL=getLevel('soccer');
@@ -130,8 +133,8 @@ function updateCam(){
   if(demo){ cam.position.lerp(_v.set(F.HW+2.3,3.3,0),.05); camTgt.lerp(_v.set(0,1.35,0),.05); cam.lookAt(camTgt); return; }   // 展示：固定全場（側邊看台視角）
   const sy=Math.sin(player.yaw), cy=Math.cos(player.yaw);
   if(camMode==='tpv'){
-    cam.position.lerp(_v.set(x-sy*1.9,y+.85,z-cy*1.9),.11);
-    camTgt.lerp(_v.set(x,y+.08,z),.11); cam.lookAt(camTgt);
+    cam.position.lerp(clampCamInField(_v.set(x-sy*1.9,y+.85,z-cy*1.9)),camK(.11));
+    camTgt.lerp(_v.set(x,y+.08,z),camK(.11)); cam.lookAt(camTgt);
   }else if(camMode==='fpv'){
     cam.position.set(x+sy*.08,y+.015,z+cy*.08);
     cam.lookAt(x+sy*5,y,z+cy*5);
@@ -201,7 +204,7 @@ function triggerGoal(team){
   wd.style.textShadow=`0 0 40px ${wd.style.color},0 0 80px ${wd.style.color}`;
   document.getElementById('goal-sub').textContent=demo?(team==='A'?'藍隊得分！':'紅隊得分！'):team==='A'?'🎉 我方（藍隊）得分！':'⚠ 紅隊得分！';
   ov.style.display='flex';
-  if(!demo)sfx.play(team==='A'?'finish':'warn');
+  if(!demo){ if(team==='A')sfx.cheer(1); else sfx.play('warn'); }   // v3.2 我方進球：觀眾歡呼
   if(team==='A'&&!demo){hud.toast('進球後全隊退回己方半場！','warn');returnWarned=true;}
   // v1.1：進球不再暫停整場比賽（原 1.7 秒 goal_pause 會讓全部機體凍結、
   // 且與 2 秒的 GOAL 字幕不同步，體感生硬）——改為純字幕，飛行/AI/計時照常進行
@@ -250,6 +253,7 @@ function showIntro(){   // 2026-10-11 統一開始畫面格式（一句重點＋
   ui.showModal({title:'⚽ 無人機足球 3v3',
     summary:'你是<b>前鋒</b>：穿過對面<b style="color:#f87171">紅色球門環</b>就得分，隊友和對手由 AI 操控。',
     tags:[`⏱ 每節 ${F.SET_DUR/60} 分鐘`,`🏆 ${F.N_SETS} 節 2 勝`,'🔁 進球後全隊退回半場'],
+    html:starGoalsHtml('soccer'),
     rules:`<p>⚽ FAI 規則：只有 <b>striker</b>（你）穿過對面紅色球門環才得分；進球後全隊須退回己方半場才能再進攻。</p>
       <p>⌨ C 視角（追蹤／FPV／俯視／飛手）・V 站位・Z／手把十字↓ 蹲・F 保護籠旋轉・R 重置位置・G／手把 RT 換檔（一→二→三→四檔循環，每檔快約 20%）</p>
       <p>🛸 碰撞不再永遠對稱彈開：衝擊夠猛時可能撞球定桿換位（對方被打飛）、在門前甚至可能兩機一起捲入球門；起降貼地偶爾會有訊號異常（搖桿暫時打折），都是真實無人機常見現象。</p>`,

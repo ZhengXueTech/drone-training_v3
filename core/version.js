@@ -3,8 +3,8 @@
    · VERSION 寫死在程式裡；data/version.json 每次不用快取去讀。兩個不一樣＝這台電腦還在用舊檔（瀏覽器快取）。
    · 「更新」：把這頁載入過的檔案全部用 cache:'reload' 重抓一次（更新瀏覽器快取），再重新整理。
    · 每次出新版：這裡的 VERSION 和 data/version.json 的 version 要一起改，並在 log 最前面加一筆。 */
-export const VERSION='20261206';
-export const VERSION_LABEL='1206';
+export const VERSION='20261208';
+export const VERSION_LABEL='v3.4（1208）';
 let _info=null;
 export async function versionInfo(base='./'){
   if(_info)return _info;

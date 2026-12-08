@@ -19,7 +19,7 @@
 'use strict';
 import { getHand } from './hand.js';   // 2026-10-10 美國手／日本手（跟著飛手記）
 import { armHub } from './arming.js';   // 2026-11-29 起槳／停槳（全站自動套用）
-import { profileFor, profileToCfg, fetchFileProfiles, fetchCloudProfiles } from './controller-profiles.js';
+import { profileFor, profileToCfg, fetchFileProfiles, fetchCloudProfiles, calKey } from './controller-profiles.js';
 
 /* Phase 7（2026-10-04）：啟動時讀老師放進資料夾的搖桿設定檔；讀不到就當沒有 */
 try{ fetchFileProfiles(new URL('../data/controller-profiles.json',import.meta.url)); }catch{}
@@ -333,7 +333,7 @@ export class InputManager{
     } else { idx=def[name]??0; invert=defInv[name]??false; cfgRest=0; dz=0.12; expo=0; }
     if(cfg?.ignoreAxes?.includes(idx)) return 0;
     const raw=gp.axes[idx]??0;
-    const c=this.cal.track(gp.id,idx,raw,cfgRest,seed);
+    const c=this.cal.track(calKey(gp),idx,raw,cfgRest,seed);
     // 依 rest 分側正規化（解決「事先手測 ±1、比例不準」問題）
     let v;
     if(raw>=c.rest){ const span=c.max-c.rest; v=span>0.05?(raw-c.rest)/span:0; }
@@ -350,7 +350,7 @@ export class InputManager{
     if(cfg&&cfg.axBtns){
       const ab=cfg.axBtns.find(b=>b.fn===name);
       if(ab!=null){
-        const key=gp.id+'_'+(ab.b!=null?'b'+ab.b:ab.ax);
+        const key=gp.id+'@'+gp.index+'_'+(ab.b!=null?'b'+ab.b:ab.ax);   // v3.1：同型號兩支同時插，按鍵狀態要分開記（加插孔編號）
         const cur=abVal(gp,ab);
         // 位置型（按住類功能、檔位）：撥桿停在「開」的那一邊＝按住
         if(ab.type==='hold') return (cur-(ab.mid??0))*(ab.on||1)>0.3;
@@ -373,7 +373,7 @@ export class InputManager{
      ⚠ 必須每幀無條件呼叫——放在 && 右側被短路會讓 prev 狀態過期，
        症狀＝「只有第一下有效」。請改用 gpFnEdge()/player().fnEdge()。 */
   gpBtnEdge(gp,idx){
-    const key=gp.id+'_b'+idx;
+    const key=gp.id+'@'+gp.index+'_b'+idx;   // v3.1：同型號兩支分開記
     // 2026-10-06 老師回饋：在選單按 A 進下一頁，A 還沒放開，新頁面一載入就把它當成「又按了一次」，畫面還沒出現就選下去了。
     // 剛用搖桿換頁（gpCarryMark）之後，第一次看到就已經按著的鍵不算「剛按下」，要放開再按才算。
     const cur=!!gp.buttons[idx]?.pressed, prev=this._btnPrev[key]??(cur&&gpCarried());
@@ -458,7 +458,7 @@ export class InputManager{
       // Phase 7：油門不回中的搖桿（設定檔 throttleType:'bottom'）油門靜止位＝行程中點，
       // 不能拿「放手時停在最下面」的讀值當靜止位（會變成放到底＝懸停）。
       const skip=(cfg&&cfg.throttleType==='bottom')?cfg.axes.throttle.i:-1;
-      idxs.forEach(i=>{ if(i===skip)return; this.cal.setRest(gp.id,i,gp.axes[i]??0);n++;});
+      idxs.forEach(i=>{ if(i===skip)return; this.cal.setRest(calKey(gp),i,gp.axes[i]??0);n++;});
     }
     this.cal.save();
     return n;
@@ -475,7 +475,7 @@ export class InputManager{
     if(cfg&&cfg.axes&&cfg.axes[name]!=null)idx=cfg.axes[name].i??cfg.axes[name].index??def[name]??0;
     else idx=def[name]??0;
     const raw=gp.axes[idx]??0;
-    const c=(this.cal.data[gp.id]||{})[idx]||{rest:0,min:-0.85,max:0.85};
+    const c=(this.cal.data[calKey(gp)]||{})[idx]||{rest:0,min:-0.85,max:0.85};
     return {idx,raw,rest:c.rest,min:c.min,max:c.max,out:this.gpAxis(gp,name,cfg)};
   }
 

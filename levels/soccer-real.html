@@ -40,6 +40,7 @@
 <div id="foul-ov"></div>
 <script type="module">
 import * as THREE from 'three';
+import { camK } from '../core/comfort.js';   // v3.3 防暈模式
 import { Engine } from '../core/engine.js';
 import { InputManager } from '../core/input.js';
 import { HUD, DENSITY_LABELS } from '../core/hud.js';
@@ -47,7 +48,7 @@ import { UI } from '../core/ui.js';
 import { buildDroneStyle } from '../core/drone-styles.js';
 import '../core/soccer-arena.js';   // 2026-10-11 足球場畫面升級（競技場外觀＋畫質選擇；物理規則不動）
 import { FIELD, TA, SOCCER_SEATS, SoccerDrone, buildSoccerField,
-         resolveCollisions, checkGoal, goalMiss, SOCCER_FEEL } from '../core/systems/soccer.js';
+         resolveCollisions, checkGoal, goalMiss, SOCCER_FEEL , clampCamInField } from '../core/systems/soccer.js';
 import { powerReset, powerAlerts, powerLabel } from '../core/systems/power.js';
 import { Replay } from '../core/replay.js';
 import { updateSoccerAI, AI_DIFF } from '../core/systems/ai.js';
@@ -110,6 +111,7 @@ let cageSpin=false, crouch=false, returnWarned=false;
 let diff=progress.setting('soccerDiff','med');
 let role=progress.setting('soccerRealRole','striker');  // striker|defender
 /* 判罰系統 */
+let subAI=false, subFoulBase=0;   // v3.4d 前鋒停飛換人：subAI＝AI 替補前鋒在飛你那一台；subFoulBase＝替補上場時的違規數（替補重新算 3 次）
 let setFouls=0, totalFouls=0, yellow=false, ringDwell=0, ringGrace=0, pushGrace=0, ringSide=null, ringDeep=false;
 let attackT=0, lingerT=0, mustFouled=false, mustWarned=false;
 /* 電池（每局一顆；FAI 每局換電池） */
@@ -134,6 +136,17 @@ const ROLE_LABEL={striker:'⚽ 前鋒（可得分）',defender:'🛡 守門後�
 function applyRole(){
   if(role==='defender'){ player.role='defender'; drones[2].role='striker'; }
   else{ player.role='striker'; drones[2].role='defender'; }
+  drones[1].role='support';   // 黃牌補位只到這一局
+  // v3.4d（12/7 老師實測）：選守門後衛時，前鋒外觀（對方隊色環燈＋緞帶）原本還留在玩家身上 → 跟著職責換到真正的前鋒
+  const want=role==='defender'?2:0;
+  if(want!==_visStriker){ restyleDrone(_visStriker,false); restyleDrone(want,true); _visStriker=want; }
+}
+let _visStriker=0;   // 目前畫成前鋒外觀的是哪一席（SOCCER_SEATS[0] 一開始是前鋒）
+function restyleDrone(i,striker){
+  const d=drones[i], cfg=SOCCER_SEATS[i], old=d.mesh;
+  const m=buildDroneStyle('soccer-cage',{tc:cfg.tc,sc:striker?SOCCER_SEATS[0].sc:cfg.tc,isPlayer:i===0});
+  m.position.copy(old.position); m.rotation.copy(old.rotation); m.visible=old.visible;
+  engine.scene.remove(old); engine.scene.add(m); d.mesh=m;
 }
 
 /* ── 相機（沿 soccer-match 足球專屬參數） ── */
@@ -146,8 +159,8 @@ function updateCam(){
   const cam=engine.camera, {x,y,z}=player.pos;
   const sy=Math.sin(player.yaw), cy=Math.cos(player.yaw);
   if(camMode==='tpv'){
-    cam.position.lerp(_v.set(x-sy*1.9,y+.85,z-cy*1.9),.11);
-    camTgt.lerp(_v.set(x,y+.08,z),.11); cam.lookAt(camTgt);
+    cam.position.lerp(clampCamInField(_v.set(x-sy*1.9,y+.85,z-cy*1.9)),camK(.11));
+    camTgt.lerp(_v.set(x,y+.08,z),camK(.11)); cam.lookAt(camTgt);
   }else if(camMode==='fpv'){
     cam.position.set(x+sy*.08,y+.015,z+cy*.08);
     cam.lookAt(x+sy*5,y,z+cy*5);
@@ -211,15 +224,41 @@ function foul(reason){
   setGoals.B++; scores.B++;          // 玩家永遠是 A 隊 → 判罰＝B 隊得分
   sfx.play('warn');
   let extra='';
-  if(setFouls>=3&&!yellow){
+  if(setFouls-subFoulBase>=3&&!yellow&&!subAI){
     yellow=true;
     extra='<br>🟨 本局第 3 次違規＝黃牌，本局停飛！（AI 隊友繼續）';
+    // v3.4d（12/7 老師實測）：玩家當守門後衛被停飛 → 自家球門沒人顧；AI 中場補位改當守門後衛（下一局 applyRole 會換回來）
+    if(player.role==='defender'){ player.role='benched'; drones[1].role='defender'; extra+='<br>🛡 AI 中場補位去顧門'; }
+    else if(player.role==='striker'){ extra='<br>🟨 本局第 3 次違規＝黃牌！前鋒停飛——比賽暫停，申請換人'; setTimeout(showSubstitution,1200); }
   }
   foulEl.innerHTML=`⚖ 判罰：${reason}<br>→ 判對方點球（簡化＝紅隊 +1）${extra}`;
   foulEl.style.display='block';
   clearTimeout(foulHideT);
   foulHideT=setTimeout(()=>foulEl.style.display='none',2800);
   hud.setProgress(progressLine());
+}
+
+/* v3.4d（12/7 老師：「前鋒被停飛，依照規定比賽暫停、申請換人」；替補誰來飛＝讓玩家自己選） */
+function showSubstitution(){
+  if(phase!=='playing')return;
+  phase='sub';   // 計時停住（只有 playing 才扣時間）
+  const go=(ai)=>{
+    ui.closeModal();
+    subFoulBase=setFouls; yellow=false;
+    subAI=ai;
+    ringDwell=0; attackT=0; lingerT=0; mustFouled=false; mustWarned=false;
+    drones.forEach(d=>{d.reset();d.mesh.position.copy(d.pos);});   // 暫停後從開球位置重新開始
+    applyRole();
+    hud.toast(ai?'🤖 AI 替補前鋒上場，你這局觀戰（下一局回來）':'🎮 替補前鋒上場——換你來飛','ok');
+    hud.setProgress(progressLine());
+    startLaunch();
+  };
+  ui.showModal({title:'🟨 前鋒停飛・申請換人',
+    html:`<p>前鋒這一局第 3 次違規＝黃牌，本局不能再飛。比賽暫停，球隊申請替補前鋒上場。</p>
+      <p>換人後全部回到開球位置，重新倒數起飛（比分不變）。</p>`,
+    buttons:[{id:'b-sub-me',label:'🎮 我來飛替補前鋒',onClick:()=>go(false)},
+      {id:'b-sub-ai',label:'🤖 AI 替補上場，我這局觀戰',onClick:()=>go(true)}]});
+  ui.gpSetFocus(['b-sub-me','b-sub-ai'],0);
 }
 
 /* ── 賽制 ── */
@@ -262,7 +301,7 @@ function endSet(){
 function nextSet(){
   powerReset(player);   // 局間：換電池＋風扇散熱
   curSet++; setGoals={A:0,B:0}; setTimer=F.SET_DUR;
-  setFouls=0; yellow=false; batt=100; battWarned=false;
+  setFouls=0; yellow=false; subAI=false; subFoulBase=0; batt=100; battWarned=false;
   ringDwell=0; attackT=0; lingerT=0; mustFouled=false; mustWarned=false;
   drones.forEach(d=>{d.reset();d.mesh.position.copy(d.pos);});
   applyRole();
@@ -277,7 +316,7 @@ function showGoldenIntro(){
       <p>🔋 換上最後一顆電池（16.8V ✔）</p>`,
     buttons:[{id:'b-gold',label:'進入延長賽',onClick:()=>{
       golden=true; setGoals={A:0,B:0}; setTimer=0;
-      setFouls=0; yellow=false; batt=100; battWarned=false; powerReset(player);
+      setFouls=0; yellow=false; subAI=false; subFoulBase=0; batt=100; battWarned=false; powerReset(player);
       ringDwell=0; attackT=0; lingerT=0; mustFouled=false; mustWarned=false;
       drones.forEach(d=>{d.reset();d.mesh.position.copy(d.pos);});
       applyRole(); ui.closeModal();
@@ -317,7 +356,7 @@ function startLaunch(){
 function updateLaunch(dt){
   const p=input.player(0);
   // 倒數期間玩家推油門離地 → 搶飛（每次倒數只判一次，判完仍繼續倒數）
-  player.step(dt,p,SF,noHold,SOCCER_FEEL[SF_OPTS[sfIdx].code]);
+  if(subAI)player.integrate(dt,0,0,0,0); else player.step(dt,p,SF,noHold,SOCCER_FEEL[SF_OPTS[sfIdx].code]);   // AI 替補：倒數時不吃你的搖桿
   if(!falseStarted&&player.pos.y>F.BR+0.06){
     falseStarted=true;
     foul('搶飛——起飛信號前離地（FAI B.8.2）');
@@ -452,7 +491,7 @@ function showPauseModal(){
 
 /* ── HUD ── */
 function progressLine(){
-  return `藍 ${setGoals.A}:${setGoals.B} 紅${player.mustReturn?'　⚠ 回防':''}${yellow?'　🟨停飛':''}　🔋${Math.max(0,Math.round(batt))}%`;
+  return `藍 ${setGoals.A}:${setGoals.B} 紅${player.mustReturn?'　⚠ 回防':''}${yellow?'　🟨停飛':''}${subAI?'　🤖 AI 替補前鋒':''}　🔋${Math.max(0,Math.round(batt))}%`;
 }
 hud.setMission('🏆 擬真賽規');
 syncModes();
@@ -485,7 +524,8 @@ engine.start((dt,simStarted)=>{
     // 電池：基礎耗電＋油門加成；低電推力衰減（教學：留電量的重要）
     /* 2026-11-27 電池改用 core/systems/power.js（壓降＋馬達過熱，見該檔）；batt 只是顯示／測試用的百分比 */
     const effSF=SF;
-    if(yellow){ player.integrate(dt,0,0,0,0); }          // 黃牌停飛：斷油門落地
+    if(subAI){ player.isPlayer=false; updateSoccerAI(player,dt,{drones,player,SF,diff,feel:SOCCER_FEEL[SF_OPTS[sfIdx].code]}); player.isPlayer=true; }   // v3.4d AI 替補前鋒飛你那一台
+    else if(yellow){ player.integrate(dt,0,0,0,0); }          // 黃牌停飛：斷油門落地
     else player.step(dt,p,effSF,noHold,SOCCER_FEEL[SF_OPTS[sfIdx].code]);
     batt=(player.batt??1)*100;
     if(player._evt){ replay.mark(player._evt==='net'?'卡網':player._evt==='drop'?'掉網':'滾地'); hud.toast(player._evt==='net'?'🧱 卡網了！往網子的反方向拉，比較快脫困':player._evt==='drop'?'🧱 從網子上掉下去了…':'🌀 在地上滾…等機身穩定再起飛','warn'); player._evt=null; }
@@ -499,7 +539,7 @@ engine.start((dt,simStarted)=>{
         if(d.isPlayer&&returnWarned){returnWarned=false;hud.toast('可以再進攻了！','ok');}
       }
     });
-    updateReferee(dt);
+    if(!subAI)updateReferee(dt);   // 裁判只盯玩家（AI 替補守規矩）
     resolveCollisions(drones);
     for(const d of drones){const g=checkGoal(d,{strict:true});if(g){triggerGoal(g);window._missT=2;break;}}
     { const why=!(typeof demo!=='undefined'&&demo)&&goalMiss(player,{strict:true}); if(why&&!(window._missT>0)){ hud.toast(why+'（按 T 可回放）','warn'); replay.mark(why.replace('⚠ ','').replace(/：球心離圓心 (\d+) cm.*$/,' $1cm').replace(/[：（].*$/,'')); window._missT=1.5; } if(window._missT>0)window._missT-=dt; }   // 2026-11-28 沒算分的原因
@@ -544,7 +584,7 @@ window.ndTest={
   /* 規則2測試：帶著 mustReturn 待在敵方半場。判罰需「持續 vel.z>0.6」，
      阻尼會迅速吃掉單次注入的速度——測試要用 setInterval 每幀補速度模擬持續進攻 */
   stayEnemyHalf:()=>{player.mustReturn=true;player.pos.set(0,1.2,1.0);player.vel.set(0,0,0);},
-  setBatt:v=>{batt=v; player.batt=v/100;}, get player(){return player;}, drones,
+  setBatt:v=>{batt=v; player.batt=v/100;}, setRole:r=>{role=r;}, sub:()=>showSubstitution(), get player(){return player;}, drones,
 };
 </script>
 </body>

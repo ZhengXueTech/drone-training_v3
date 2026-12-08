@@ -31,7 +31,9 @@ import { createXR, isHeadset } from './xr.js';
 import { itemStations, createItemBoxes, rollItem, ITEM_INFO } from './items.js';   // 2026-10-12 🎁 道具站   // 2026-10-11 🥽 VR（FPV 眼鏡／沉浸駕駛艙）
 import './tutorial.js';   // 2026-10-10 📖 飛之前的操作教學
 import { loadBuild, specOf, buildLabel, BASE_DRAIN, enduranceSec, markMissions } from '../data/parts.js';
-import { dropToGround } from './arming.js';   // 2026-11-29 倒數期間飛機就停在地上（不是浮在出生點）
+import { dropToGround } from './arming.js';
+globalThis.__ndCountdownSelf=true;   // v3.2（2026-12-06 老師）倒數跟起槳分開：按開始就倒數，GO 就開跑，沒起槳的飛機停在地上（core/arming.js 不再凍時間等起槳）
+import { starGoalsHtml } from './stars.js';   // v3.2 開始畫面「⭐ 目標」   // 2026-11-29 倒數期間飛機就停在地上（不是浮在出生點）
 
 export function runRace(T){
 const LEVEL=getLevel(T.levelId);
@@ -176,12 +178,10 @@ let cdShown='';
 function showCount(lab){
   if(lab===cdShown)return; cdShown=lab;
   if(!lab){ $cd.style.display='none'; return; }
-  const n=lab==='GO!'?0:+lab, col={3:'#ef4444',2:'#facc15',1:'#facc15',0:'#22c55e'}[n]||'#fff';
-  const L=n===0?['g','g','g']:[n<=3?'r':'',n<=2?'y':'',n<=1?'y':''];
+  const n=lab==='GO!'?0:+lab;
+  // v3.2（2026-12-06）倒數改成全站統一樣式（core/countdown.js 同一套）：正中大字、白字（GO 綠字），不發光、不閃、不彈跳；時間與流程不變
   $cd.style.display='flex';
-  $cd.innerHTML=`<div class="lights">${L.map(c=>`<i class="${c}"></i>`).join('')}</div>
-    <div class="num${n===0?' go':''}" style="color:${n===0?'#22c55e':col}"><span class="wave" style="color:${col}"></span>${lab}</div>
-    <div class="tip">${n===0?'出發！':'準備起飛…'}</div>`;
+  $cd.innerHTML=`<div style="font:900 120px/1 system-ui,-apple-system,&quot;Microsoft JhengHei&quot;,sans-serif;-webkit-text-stroke:3px rgba(8,16,30,.85);paint-order:stroke;color:${n===0?'#34D3A6':'#fff'}">${lab}</div><div class="tip">${n===0?'出發！':'準備起飛…'}</div>`;
   sfx.play(n===0?'go':'beep');
 }
 function paintRings(){
@@ -204,7 +204,7 @@ function showIntro(){   // 2026-10-11 統一開始畫面格式
   ui.showModal({title:'🏁 改裝賽道：'+T.title,
     summary:`依序穿過亮起來的環跑 <b>${LAPS} 圈</b>，時間越短越好。你的機體：<b style="color:#facc15">${buildLabel(build)}</b>（滿電約 ${s} 秒）`,
     tags:[`⭕ ${N} 個環`,'🟠 加速環','🟢 充電環',`🟡 PIT 在${T.pitHint||'起點旁邊'}`],
-    html:T.introHtml?`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:2px 12px;margin:0 0 8px">${T.introHtml}</div>`:'',   // 這條賽道的特色（會撞什麼、要注意什麼）直接顯示
+    html:starGoalsHtml(TRACK)+(T.introHtml?`<div style="font-size:12.5px;color:#cfefff;background:rgba(6,16,28,.6);border-radius:10px;padding:2px 12px;margin:0 0 8px">${T.introHtml}</div>`:''),   // 這條賽道的特色（會撞什麼、要注意什麼）直接顯示
     rules:`<p>依序穿過 <b>${N} 個環</b>（下一個環會亮起來），跑 <b>${LAPS} 圈</b>，時間越短越好。</p>
       <p>🟠 <b>橘環</b>＝加速 2 秒　🟢 <b>綠環</b>＝充電 10%　🟡 <b>PIT 停機坪</b>（${T.pitHint||'起點旁邊'}）＝降落停 3 秒換滿電池</p>
       <p>電量低於 20% 會越來越沒力；撞牆${T.obstacles&&T.obstacles.length?'、撞樹':''}會掉電。半透明的機體＝你這條賽道最快的紀錄（幽靈機）。</p>`,

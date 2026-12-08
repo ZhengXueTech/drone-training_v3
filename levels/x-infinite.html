@@ -268,7 +268,7 @@ function finishGame(cleared=false){
   const stabilityScore=Math.round(THREE.MathUtils.clamp(100-avgDeviation*20,0,100));
   progress.record('x-infinite',{completed:true,score:Math.round(score),
     metrics:{currentLoop,totalCheckpointsPassed,obstacleHits,aiHits,
-      flightTime:+flightTime.toFixed(1),stabilityScore},...ch.recordFields()});
+      flightTime:+flightTime.toFixed(1),stabilityScore,cleared:!!cleared},...ch.recordFields()});
   ui.showModal({title:cleared?`🏆 闖完 ${MAX_LOOPS} 圈，通關！`:flightTime>=MAX_SEC?'⏱ 時間到（最多 3 分鐘）':'🏁 挑戰結束',
     html:`<p>🏆 最終得分：<b>${Math.round(score)} 分</b><br>
       🏁 闖過圈數：第 ${currentLoop} 圈　🟢 通過光環：${totalCheckpointsPassed} 個<br>

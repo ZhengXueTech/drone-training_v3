@@ -162,19 +162,38 @@ export const armHub={
   active(){ const now=performance.now(); return [...this.seats.values()].filter(s=>now-s._lastT<600&&!(s.leader&&s.leader!==s&&now-s.leader._lastT<600)).sort((a,b)=>a.label.localeCompare(b.label)); },
   modal(){ return !!(globalThis.__ndUI&&globalThis.__ndUI.modalOpen); },
   /* 玩家的飛機還沒起槳過（reset 之後）→ 關卡時間凍住 */
-  waiting(){ if(!this.on||this.modal())return false; const a=this.active().filter(s=>s.drone); return a.length>0&&a.some(s=>!s.armedOnce); },
+  waiting(){
+    /* v3.2（2026-12-06 老師改）比賽類：倒數跟起槳分開（老師示範時一個人沒起槳整場就卡住）。
+       · globalThis.__ndCountdownSelf（改裝賽道／賽道對戰）：關卡有自己的倒數，這裡完全不凍時間、不等起槳。
+       · globalThis.__ndCountdown（足球、情境對戰、PVP）：按開始（關卡畫面開始跑、沒有選單）就 3、2、1、GO，倒數時時間凍住、
+         可以先起槳；GO 之後比賽照時間走，還沒起槳的飛機停在地上，自己起槳後再飛（慢起槳＝吃虧）。
+         開了選單（暫停、節與節之間）再回來會重新倒數一次。 */
+    if(globalThis.__ndCountdownSelf)return false;
+    if(globalThis.__ndCountdown){
+      if(this.modal()||!(globalThis.__ndEngine&&globalThis.__ndEngine.simStarted)){ this._cd=null; return false; }
+      const now=performance.now();
+      if(this._cd==null){ this._cd=now; import('./countdown.js').then(m=>m.showCountdown()).catch(()=>{}); }
+      return now-this._cd<3600;
+    }
+    if(!this.on||this.modal())return false; const a=this.active().filter(s=>s.drone); if(!a.length)return false;
+    return a.some(s=>!s.armedOnce); },
   primary(){ return this.active()[0]||[...this.seats.values()][0]||null; },
 
   /* ── 畫面（全部席位共用一套） ── */
   _build(){
     const css=document.createElement('style');
     /* 2026-12-01 老師：「跳窗卡住」→ 提示改放左上角（不擋畫面中間），一定看得到「暫停／返回」；只講目前裝置的起槳方法 */
-    css.textContent=`#nd-arm{position:fixed;left:12px;top:64px;z-index:60;pointer-events:none;text-align:left;display:none;
-      background:rgba(8,16,30,.88);color:#fff;font:600 15px system-ui,"Microsoft JhengHei",sans-serif;padding:10px 14px 12px;border-radius:14px;border:2px solid #ffb44a;width:min(330px,calc(100vw - 24px));box-sizing:border-box}
+    /* v3.1（2026-12-06 老師選方案 B）：寬畫面改放「下方中間」（左上只留資訊卡），起槳後消失；等起槳時下方的引導字先藏起來。
+       手機／矮畫面維持原本位置（下面 @media）。有示意圖時排成左圖右字，壓低高度、不擋飛機。 */
+    css.textContent=`#nd-arm{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);z-index:60;pointer-events:none;text-align:left;display:none;
+      background:rgba(8,16,30,.88);color:#fff;font:600 15px system-ui,"Microsoft JhengHei",sans-serif;padding:10px 14px 12px;border-radius:14px;border:2px solid #ffb44a;width:max-content;max-width:min(560px,calc(100vw - 24px));box-sizing:border-box}
+      #nd-arm .cols{display:flex;gap:14px;align-items:center}#nd-arm .cols .pic{flex:0 0 auto;max-width:250px}#nd-arm .cols .txt{flex:1 1 auto;min-width:0}
+      #nd-arm .cols .pic svg{max-width:250px!important;max-height:170px}#nd-arm .cols #nd-arm-diag{width:250px;margin:0}
+      body.nd-arm-wait #nd-guide{visibility:hidden}
       #nd-arm h3{margin:0 0 4px;font-size:19px;color:#ffd27a}#nd-arm .d{font-size:16px}#nd-arm .s{font-size:13px;color:#cdd6e4;font-weight:500;margin-top:5px;line-height:1.45}
       #nd-arm svg{display:block;margin:6px auto 2px}#nd-arm-diag{width:100%;margin:4px auto 0}#nd-arm.small #nd-arm-diag{display:none}#nd-arm .seats{margin-top:6px;font-size:15px;display:flex;flex-direction:column;gap:3px}
       #nd-arm.small{padding:7px 12px;font-size:14px;border-width:1px;width:auto;max-width:min(270px,calc(100vw - 24px))}
-      @media (max-width:700px){#nd-arm{top:30vh;left:8px}#nd-arm.small{max-width:calc(100vw - 185px)}#nd-arm-row,#nd-arm-off{bottom:auto!important;top:124px!important;right:auto!important;left:8px}}
+      @media (max-width:700px){#nd-arm{top:30vh;left:8px;bottom:auto;transform:none;width:min(330px,calc(100vw - 16px))}#nd-arm .cols{display:block}#nd-arm.small{max-width:calc(100vw - 185px)}#nd-arm-row,#nd-arm-off{bottom:auto!important;top:124px!important;right:auto!important;left:8px}}
       @media (max-height:500px) and (min-width:701px){#nd-arm-row,#nd-arm-off{bottom:auto!important;top:16px!important;right:66px!important}}
       #nd-arm.small h3{font-size:15px;margin:0}#nd-arm.small svg,#nd-arm.small .s{display:none}#nd-arm.small .d{font-size:14px}
       #nd-arm .bt{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
@@ -211,16 +230,12 @@ export const armHub={
     if(act.length){ const h=act.map(s=>(this.many?s.label+' ':'')+(s.armed?'<span class="nd-fan">✣</span> 已起槳':'🔒 停槳')).join('　'); if(this._stH!==h){ this._stH=h; this._st.innerHTML=h; } }
     this._hum(act);
     const wait=act.filter(s=>!s.armedOnce);
+    const showArm=!!wait.length&&!modal; if(document.body.classList.contains('nd-arm-wait')!==showArm)document.body.classList.toggle('nd-arm-wait',showArm);
     if(!wait.length||modal){ this._el.style.display='none'; this._key=null; return; }
     const phone=innerWidth<700||innerHeight<500, big=(count()<BIG_N||this.many)&&!(phone&&!this.many), s=wait[0], m=s.m, gest=act.some(x=>x.gesturing);
     const key=[big,m,gest,s._yFree,s.kbCode,act.map(x=>x.label+(x.armed?1:0)).join('')].join('|');
     this._el.style.display='block';
-    // 2026-12-04 訓練關左上的狀態框（電池／藥量）會被面板蓋住 → 面板放到狀態框下面（只在寬畫面；手機版另有位置）
-    { const now=performance.now(); if(!(this._posT>now-400)){ this._posT=now;
-      let top=''; if(innerWidth>700){ let b=0; for(const id of ['nd-status','ar-panel']){ const st=document.getElementById(id);   // 足球場的 DRONE INFO 也避開
-          if(st&&st.offsetWidth&&getComputedStyle(st).display!=='none'){ const r=st.getBoundingClientRect(); if(r.left<360&&r.bottom>56&&r.top<200)b=Math.max(b,r.bottom); } }
-        if(b)top=Math.round(b+8)+'px'; }
-      if(this._el.style.top!==top)this._el.style.top=top; } }
+    // （2026-12-04 的「面板放到左上狀態框下面」在 v3.1 改成下方中間後不需要了）
     if(this._key===key){ const b=this._el.querySelector('.bar i'); if(b)b.style.width=Math.round(Math.max(...act.map(x=>x._spin))*100)+'%';
       if(this._diag&&s._gpRef){ try{ this._diag.update(s._gpRef,this.input,s._cfg); }catch{} } return; }
     this._key=key; this._el.className=big?'':'small';
@@ -237,19 +252,21 @@ export const armHub={
     const seats=`<div class="seats">${act.map(x=>`<span>${x.label}：${x.armed?'<span class="nd-fan">✣</span> 好了':'🔒 '+meth(x)}</span>`).join('')}</div>`
       +`<div class="s">每一席都起槳後才開始。</div>`;
     const ph={kb:'暫停：按 Esc',touch:'',pad:`暫停：按 ${this._yName(s)==='△'?'○':'B'}`,switch:s._cfg?.ctx?'暫停：按中央鍵':'暫停：按返回鍵',rc:s._cfg?.ctx?'暫停：按中央鍵':'暫停：按返回鍵'}[m]||'';
-    this._el.innerHTML=`<h3>🔒 先起槳${this.many?'，比賽才開始':''}</h3>`
+    const pic=big&&!this.many&&s._gpRef?'<div id="nd-arm-diag"></div>':(big&&!this.many&&D[2]&&!gest?this._svg(D[2]):'');
+    const txt=`<h3>🔒 先起槳${this.many&&!(globalThis.__ndCountdown||globalThis.__ndCountdownSelf)?'，比賽才開始':''}</h3>`
       +(this.many?'':`<div class="d">${gest?'<span class="nd-fan">✣</span> 馬達啟動中…繼續扳住':D[0]}</div>`)
-      +(gest?'<div class="bar"><i></i></div>':'')+(big&&!this.many&&s._gpRef?'<div id="nd-arm-diag"></div>':(big&&!this.many&&D[2]&&!gest?this._svg(D[2]):''))
-      +(this.many?seats:`<div class="s">${D[1]}<br>起槳後才開始計時。降落後記得停槳；空中停槳飛機會直接掉下去。${this.forced&&!armModeOn()?'<br>（訓練關：起槳模式關掉時，這裡還是要起槳）':''}</div>`)
+      +(gest?'<div class="bar"><i></i></div>':'')
+      +(this.many?seats:`<div class="s">${D[1]}<br>${globalThis.__ndCountdown||globalThis.__ndCountdownSelf?'比賽照時間開始，還沒起槳的飛機會停在地上。':'起槳後才開始計時。'}降落後記得停槳；空中停槳飛機會直接掉下去。${this.forced&&!armModeOn()?'<br>（訓練關：起槳模式關掉時，這裡還是要起槳）':''}</div>`)
       +`<div class="bt">${!this.many&&(m==='touch'||m==='kb')?'<button id="nd-arm-btn" type="button">🔓 起槳</button>':''}<button id="nd-arm-pause" type="button">⏸ 暫停／返回</button></div>`
       +(ph?`<div class="ph">${ph}</div>`:'');
+    this._el.innerHTML=pic?`<div class="cols"><div class="pic">${pic}</div><div class="txt">${txt}</div></div>`:txt;
     this._diag=null;
     const host=this._el.querySelector('#nd-arm-diag');
     if(host&&s._gpRef){ const gp=s._gpRef, cfg=s._cfg, mm=m;
       import('./controller-diagram.js').then(({buildDiagram,shapeFor})=>{ if(!host.isConnected)return;
         this._diag=buildDiagram(host,{shape:shapeFor(gp,cfg),gp,cfg});
         host.querySelectorAll('p').forEach(p=>p.remove());
-        const svg=host.querySelector('svg'); if(!svg)return; svg.style.maxWidth='380px';
+        const svg=host.querySelector('svg'); if(!svg)return; svg.style.maxWidth='250px';
         const NS='http://www.w3.org/2000/svg', ring=(cx,cy,r,col)=>{ const c=document.createElementNS(NS,'circle'); c.setAttribute('cx',cx); c.setAttribute('cy',cy); c.setAttribute('r',r);
           c.setAttribute('fill','none'); c.setAttribute('stroke',col); c.setAttribute('stroke-width','3'); c.setAttribute('stroke-dasharray','5 4'); svg.appendChild(c); return c; };
         // 2026-11-30 設定檔有外觀（look）：照零件位置圈（座標系 900×600）
@@ -281,7 +298,7 @@ export const armHub={
     if(!want){ if(this._osc){ try{ this._gn.gain.setTargetAtTime(0,sfx.ctx.currentTime,0.08); }catch{} const o=this._osc; this._osc=null; setTimeout(()=>{ try{o.stop();}catch{} },500); } return; }
     if(!this._osc){ if(!sfx._ensure())return; const c=sfx.ctx; this._osc=c.createOscillator(); this._osc.type='sawtooth';
       const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=900; this._gn=c.createGain(); this._gn.gain.value=0;
-      this._osc.connect(f); f.connect(this._gn); this._gn.connect(c.destination); this._osc.start(); }
+      this._osc.connect(f); f.connect(this._gn); this._gn.connect(sfx.bus('motor')||c.destination);   /* v3.2 馬達聲音量 */ this._osc.start(); }
     const c=sfx.ctx, th=Math.max(0,...armed.map(s=>Math.max(0,s._out?.throttle||0))), k=armed.length?1:spin;
     this._osc.frequency.setTargetAtTime(40+50*k+120*th,c.currentTime,0.05);
     this._gn.gain.setTargetAtTime(0.025*k+0.02*th,c.currentTime,0.05);

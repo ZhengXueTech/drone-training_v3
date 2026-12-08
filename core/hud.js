@@ -26,12 +26,13 @@ const CSS=`
 :root{--nd-cyan:#00eeff;--nd-green:#4ade80;--nd-yellow:#facc15;--nd-red:#f87171;
 --nd-orange:#fb923c;--nd-panel:rgba(10,20,35,.72);--nd-edge:rgba(0,238,255,.45);}
 #nd-hud{position:fixed;inset:0;pointer-events:none;z-index:20;
- font-family:'Share Tech Mono','Consolas',monospace;color:#cfefff;
+ font-family:system-ui,-apple-system,"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums;color:#cfefff;   /* v3.1：字型統一（原本等寬英文字型，中英混排大小不一） */
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);}
 .nd-z{position:absolute;background:var(--nd-panel);border:1px solid var(--nd-edge);
  border-radius:8px;padding:6px 10px;font-size:13px;line-height:1.5;transition:opacity .25s;}
 .nd-ghost{opacity:.2 !important;transform:scale(.92);}
-#nd-status{left:12px;top:12px;min-width:150px;}
+#nd-status{left:12px;top:12px;min-width:150px;max-width:240px;}
+#nd-lvname{font-weight:700;color:#fff;font-size:14px;}#nd-lvname:empty,#nd-xinfo:empty{display:none;}#nd-xinfo{color:#9fc3d8;font-size:12px;}
 #nd-mission{left:50%;top:12px;transform:translateX(-50%);text-align:center;white-space:nowrap;}
 #nd-env{right:12px;top:12px;text-align:center;min-width:96px;}
 #nd-env .arrow{display:inline-block;font-size:24px;color:var(--nd-cyan);}
@@ -49,7 +50,7 @@ const CSS=`
  border-color:rgba(74,222,128,.5);font-size:13px;}
 #nd-gpbar{left:50%;bottom:8px;transform:translateX(-50%);white-space:nowrap;font-size:11px;padding:4px 12px;}
 #nd-gpbar kbd svg{display:inline-block;}
-#nd-gpbar kbd{background:#123;border:1px solid #2a5c7f;border-radius:3px;padding:0 4px;margin:0 2px;}
+#nd-gpbar kbd{font:inherit;background:#123;border:1px solid #2a5c7f;border-radius:3px;padding:0 4px;margin:0 2px;}
 /* 螢幕外目標貼邊箭頭（5.7.4-3：只沿邊框滑動、永不進中央區） */
 #nd-offtgt{position:absolute;width:0;height:0;display:none;
  border-left:11px solid transparent;border-right:11px solid transparent;
@@ -184,6 +185,7 @@ export const DENSITY_ORDER=['auto','full','lite','min'];
 export class HUD{
   /* flags：manifest 的 hud:{} — 關卡沒有的系統整區不建（v1.6「整區消失」原則） */
   constructor(flags={}){
+    globalThis.__ndHud=this;   // v3.2：⚙ 設定視窗改「畫面資訊」時直接套用
     this.flags={battery:true,liquid:false,wind:true,minimap:true,telemetry:true,gpbar:true,
                 attitude:false,...flags};
     this._toastT=0;
@@ -219,14 +221,16 @@ export class HUD{
     const F=this.flags;
     root.innerHTML=`
       <div class="nd-z" id="nd-status">
+        <div id="nd-lvname"></div>
         <div id="nd-modes">街機｜跟機</div>
-        ${F.battery?`<div>🔋<div class="nd-bar"><i id="nd-bat" style="width:100%;background:var(--nd-green)"></i></div></div>`:''}
-        ${F.liquid?`<div title="藥水">💧<span id="nd-liq-t" style="font-size:11px;margin-left:4px">100%</span><div class="nd-bar"><i id="nd-liq" style="width:100%;background:#22d3ee"></i></div></div>`:''}
+        <div id="nd-xinfo"></div>
+        ${F.battery?`<div>🔋<span id="nd-bat-t" style="font-size:11px;margin-left:4px">100%</span><div class="nd-bar"><i id="nd-bat" style="width:100%;background:var(--nd-green)"></i></div></div>`:''}
+        ${F.liquid?`<div title="${F.liquidName||'藥水'}"><span id="nd-liq-i">${F.liquidIcon||'💧'}</span><span id="nd-liq-t" style="font-size:11px;margin-left:4px">100%</span><div class="nd-bar"><i id="nd-liq" style="width:100%;background:#22d3ee"></i></div></div>`:''}
         <div id="nd-anomaly" style="display:none;color:var(--nd-red)">⚠ 訊號異常</div>
       </div>
       <div class="nd-z" id="nd-mission"><b id="nd-mtext">—</b>　<span id="nd-mprog"></span>　<span id="nd-mtimer"></span>　<span id="nd-mscore"></span></div>
       ${F.wind?`<div class="nd-z" id="nd-env"><span class="arrow" id="nd-warrow">➤</span><div id="nd-wlabel">無風</div><div class="cap" style="font-size:9px;color:#7aa3b8">依畫面方向</div></div>`:''}
-      ${F.telemetry?`<div class="nd-z" id="nd-tele">ALT <span id="nd-alt">0.0</span> m　SPD <span id="nd-spd">0.0</span> m/s</div>`:''}
+      ${F.telemetry?`<div class="nd-z" id="nd-tele">高度 <span id="nd-alt">0.0</span> m　速度 <span id="nd-spd">0.0</span> m/s</div>`:''}
       ${F.attitude?`<div class="nd-z" id="nd-att"><canvas id="nd-attc" width="120" height="120" style="width:60px;height:60px"></canvas></div>`:''}
       ${F.minimap?`<div class="nd-z" id="nd-map"><canvas id="nd-mapc" width="220" height="220" style="width:110px;height:110px"></canvas><div class="cap" style="font-size:9px;color:#7aa3b8">N 朝上</div></div>`:''}
       <div class="nd-z" id="nd-toast"></div>
@@ -249,6 +253,9 @@ export class HUD{
     document.body.appendChild(root);
     this.el=(id)=>document.getElementById(id);
     this.root=root;
+    // v3.1（2026-12-06）左上資訊卡第一行＝關卡名（從網頁標題取，去掉 newdrone、版本號、「情境體驗：」）
+    { const t=document.title.split('｜').map(x=>x.replace(/newdrone/ig,'').replace(/\bv\d[\d.]*\b/g,'').replace(/Phase \d+/i,'').replace(/^情境體驗：/,'').replace(/\b[A-Z][A-Za-z0-9-]*\b/g,'').replace(/[（(]\s*[)）]/g,'').replace(/\s+/g,' ').trim()).filter(Boolean)[0]||'';
+      this.el('nd-lvname').textContent=t; }
     // 小地圖點擊放大（5.7.1-2：全屏 60% 半透明、2 秒無操作自動收回；遊戲不暫停）
     const map=this.el('nd-map');
     if(map)map.addEventListener('click',()=>{
@@ -297,6 +304,9 @@ export class HUD{
     el.classList.toggle('nd-blink',sec<=10);
     el.style.color=sec<=10?'var(--nd-red)':'';
   }
+  /* v3.1：關卡可以在資訊卡多加一行（例：足球場的定高／場地規格，取代原本另外一塊 DRONE INFO） */
+  setLevelName(t){ const e=this.el('nd-lvname'); if(e)e.textContent=t||''; }
+  setExtraInfo(t){ const e=this.el('nd-xinfo'); if(e&&e.textContent!==(t||''))e.textContent=t||''; }
   setModes(flight,cam){ this._lastModes=[flight,cam];
     this.el('nd-modes').textContent=`${flight}｜${cam}`+(this._condTag?`｜${this._condTag}`:''); }
   /* 2026-10-01 挑戰條件標籤（core/challenge.js 呼叫）：接在既有模式框後面，不新增元件 */
@@ -312,12 +322,13 @@ export class HUD{
     const b=this.el('nd-bat'); if(!b)return;
     b.style.width=pct+'%';
     b.style.background=pct>50?'var(--nd-green)':pct>20?'var(--nd-yellow)':'var(--nd-red)';
+    const bt=this.el('nd-bat-t'); if(bt){ const tx=Math.round(pct)+'%'; if(bt.textContent!==tx)bt.textContent=tx; }   // v3.3 不只看顏色：電量加數字
     b.parentElement.parentElement.classList.toggle('nd-blink',pct<=20);
   }
   setLiquid(pct){
     const b=this.el('nd-liq'); if(!b)return;
     b.style.width=pct+'%';
-    const t=this.el('nd-liq-t'); if(t)t.textContent='藥水 '+Math.round(pct)+'%';   // 2026-11-28 原本圖示是 🛠️，看不出是藥水
+    const t=this.el('nd-liq-t'); if(t)t.textContent=(this.flags.liquidName||'藥水')+' '+Math.round(pct)+'%';   // 2026-11-28 原本圖示是 🛠️，看不出是藥水；v3.2：第四關這條其實是機體耐久度，用 liquidName／liquidIcon 改名
   }
   /* screenDeg（可選，Phase 5 新增）：wind.screenArrowDeg(dronePos,camera) 算出的
      「目前這顆鏡頭畫面上」的箭頭角度——不傳時退回 info.arrowDeg（絕對世界座標角，
@@ -363,6 +374,8 @@ export class HUD{
   }
   toast(msg,type='warn'){
     const el=this.el('nd-toast');
+    // v3.3 不只看顏色：成功／失敗前面加 ✓／✗（訊息本來就以表情符號或符號開頭的不加）
+    if((type==='ok'||type==='fail')&&!/^\s*[\p{Extended_Pictographic}\u2190-\u21ff\u2600-\u27bf✓✗]/u.test(String(msg)))msg=(type==='ok'?'✓ ':'✗ ')+msg;
     el.textContent=msg;
     const c=type==='ok'?'var(--nd-green)':type==='fail'?'var(--nd-red)':'var(--nd-orange)';
     el.style.color=c; el.style.borderColor=c; el.style.opacity=1;
