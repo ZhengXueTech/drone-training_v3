@@ -16,7 +16,7 @@
    t01/t02 完全連不到、report/teacher 也看不到這兩關的紀錄。已一併補上
    t01/t02，並把 index.html 改成動態由本表產生卡片（見下方修復說明）。
    ============================================================ */
-export const LEVELS=[
+const ALL_LEVELS=[
   { id:'sandbox', title:'訓練場（自由練習）', part:'DEV',
     file:'levels/template.html',
     modes:['solo'], maxSeats:1,
@@ -697,5 +697,24 @@ export const LEVELS=[
     doneField:'completed', unlockAfter:null,
     emoji:'🆚', desc:'最多 4 人同一台電腦分割畫面一起跑改裝賽道：每個人自己組零件，先跑完 3 圈的贏！空的席位可以讓 AI 一起比。需先到席位大廳指派手把／鍵盤／觸控／AI。',
     hint:'每人按「🔧 機體」組自己的零件・可以撞開對手' },
+  { id:'soccer-pvp-tactics', title:'無人機足球 戰術對戰', part:'C',
+    file:'pages/pairing.html?activity=soccer-pvp-tactics', playFile:'levels/pvp-tactics.html',
+    // 2026-12-10 老師：PVP 的手感＋戰術板的戰術 AI。AI 席位照設定的戰術打，有玩家的隊伍由隊長在比賽中指揮（第五章入口；放在清單最後，不影響其他關卡的順序）
+    egg:'tactics',   // 12/10 彩蛋：第五章點 5 下才出現（GitHub 版先藏到 12/15 後）
+    modes:['pvp'], maxSeats:6,
+    seatLabels:['A隊 前鋒','A隊 中場','A隊 後衛','B隊 前鋒','B隊 中場','B隊 後衛'],
+    hud:{battery:false,wind:false,minimap:true,telemetry:true,gpbar:true},
+    metrics:[{key:'goalsA',label:'A隊進球'},{key:'goalsB',label:'B隊進球'},
+             {key:'setsA',label:'A隊節勝'},{key:'setsB',label:'B隊節勝'},
+             {key:'result',label:'勝負'},{key:'humanCount',label:'玩家數'},
+             {key:'tacA',label:'A隊戰術'},{key:'tacB',label:'B隊戰術'}],
+    doneField:'completed', unlockAfter:null,
+    emoji:'🎯', desc:'跟 PVP 一樣的手感，AI 席位照你設定的戰術打：1 人配 5 台 AI 做戰術訓練，或幾個人同隊配 AI 打團隊戰；隊長比賽中指揮壓上／壓下／纏鬥。',
+    hint:'先進大廳指派席位・開賽前按「戰術設定」・隊長：十字鍵或 1234／7890 指揮' },
 ];
-export function getLevel(id){ return LEVELS.find(l=>l.id===id)||null; }
+/* 12/10 彩蛋（老師）：戰術板／戰術對戰在 12/15 成果展後才正式公開，GitHub 版先藏起來——首頁第五章卡片 2 秒內連點 5 下才出現（記在這台電腦，再點 5 下藏回去）。
+   LEVELS＝看得到的關卡（首頁、對戰模式、大廳清單、排行榜、我的成績都用這份）；getLevel 查全部，所以知道網址的人直接開還是可以用。 */
+export const EGG_KEY='nd.egg.tactics';
+export function eggOn(){ try{ return localStorage.getItem(EGG_KEY)==='1'; }catch{ return false; } }
+export const LEVELS=ALL_LEVELS.filter(l=>!l.egg||eggOn());
+export function getLevel(id){ return ALL_LEVELS.find(l=>l.id===id)||null; }

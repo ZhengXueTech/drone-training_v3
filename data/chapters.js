@@ -26,7 +26,10 @@ export const CHAPTERS=[
     levels:['race-playground','race-forest','race-city','race-gym','race-neon'],
     links:[{href:'pages/garage.html',label:'🔧 機庫（換零件）'}] },
   { id:'more', n:5, emoji:'📦', title:'更多章節', enabled:true, soon:true,
-    desc:'戰術討論板、VR 親子活動……之後會一章一章加進來。', levels:[] },
+    desc:'戰術討論板、VR 親子活動……之後會一章一章加進來。', levels:[],
+    /* 12/10 彩蛋：卡片 2 秒內連點 5 下 → 換成下面這組（戰術板＋戰術對戰）。見 levels-manifest.js eggOn() */
+    egg:{ desc:'🎯 戰術板：兩隊選戰術給 AI 打、看多場統計。🎮 戰術對戰：PVP 手感，AI 照戰術配合，可以一人訓練或多人組隊。VR 親子活動……之後陸續加入。',
+      links:[{href:'pages/tactics/index.html',label:'🎯 戰術板'},{href:'pages/pairing.html?activity=soccer-pvp-tactics',label:'🎮 戰術對戰'}] } },
 ];
 
 /* 有對戰版的關卡（關卡卡片標「⚔ 可對戰」，點標籤直接進配對大廳） */
