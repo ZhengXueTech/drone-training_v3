@@ -74,9 +74,9 @@
 
   <div class="sect">
     <h2>單一代碼查詢</h2>
-    <p class="sub">相容 v1（基本版舊代碼，8 碼英數字）與 v2（newdrone 新代碼，開頭 <code class="inline">N2</code>）。</p>
+    <p class="sub">相容 v1（基本版舊代碼，8 碼英數字）、v2（開頭 <code class="inline">N2</code>）與 v3（2026-12-10 起的新代碼，開頭 <code class="inline">N3</code>，中間的「-」可有可無）。v2 在關卡超過 31 關後會壞掉：10/1 以後的壞代碼會救回前面 13 關，其他請學生重新產生。</p>
     <div class="row">
-      <input id="inp-single" placeholder="貼上代碼，例如 N25L691OGN2KV9J0OT 或 HNT5SGAE" maxlength="40">
+      <input id="inp-single" placeholder="貼上代碼，例如 N35LJ-UQ5GE-… 或 HNT5SGAE" maxlength="60">
       <button class="primary" id="btn-single">解析</button>
     </div>
     <div id="single-result"></div>
@@ -84,7 +84,7 @@
 
   <div class="sect">
     <h2>批次解析（從 Google Sheets 貼上）</h2>
-    <p class="sub">每行格式：<code class="inline">姓名,代碼</code> 或 Tab 分隔，一行一位學生。v1／v2 代碼可以混貼。</p>
+    <p class="sub">每行格式：<code class="inline">姓名,代碼</code> 或 Tab 分隔，一行一位學生。v1／v2／v3 代碼可以混貼。</p>
     <textarea id="inp-batch" rows="6" placeholder="王小明,N25L691OGN2KV9J0OT&#10;李大華,HNT5SGAE&#10;..."></textarea>
     <div class="row" style="margin-top:10px;">
       <button class="primary" id="btn-batch">批次解析</button>
@@ -106,7 +106,7 @@
       <tbody id="batch-tbody"></tbody>
     </table></div>
     <div class="compat-note">
-      v2 代碼的每關明細會依目前 <code class="inline">levels-manifest.js</code> 的順序標名稱；v1 舊代碼記錄的是基本版
+      v2／v3 代碼的每關明細照 <code class="inline">data/dpt.js</code> 的固定關卡清單（CODE_IDS）標名稱；v1 舊代碼記錄的是基本版
       training-stage1-11＋足球賽（跟目前 newdrone 的關卡不是同一批內容，無法對應到同一組欄位），
       這裡只顯示完成數/總數，完整明細可用單一代碼查詢那格看，或到基本版原本的 <code class="inline">decode.html</code> 查。
     </div>
@@ -116,7 +116,7 @@
     <h2>Google Apps Script 自動解碼</h2>
     <p class="sub">在 Google Sheets 選「擴充功能 → Apps Script」貼上以下腳本存檔（需 V8 執行階段，新腳本預設就是）。
       既有已經在用 <code class="inline">=DPT_DECODE(A2)</code> 的表不受影響（舊函式原封不動保留）；
-      新的一律建議改用 <code class="inline">=DPT_DECODE_ANY(A2)</code>，v1／v2 代碼都認得。</p>
+      新的一律建議改用 <code class="inline">=DPT_DECODE_ANY(A2)</code>，v1／v2／v3 代碼都認得。<b>2026-12-10 起學生交的是 v3 代碼，已經貼過舊腳本的表請整份重新貼上。</b></p>
     <div style="position:relative;">
       <pre id="gas-code"></pre>
       <button id="btn-copy-gas" style="position:absolute;top:8px;right:8px;">複製</button>
@@ -141,8 +141,13 @@
 
 <script type="module">
 import { applySiteTheme } from '../core/v3-site.js'; applySiteTheme();   // 2026-11-29 跟首頁同一個主題
-import { LEVELS } from '../data/levels-manifest.js';
-import { decodeAny, TIER_LABELS } from '../data/dpt.js';
+import { getLevel } from '../data/levels-manifest.js';
+import { decodeAny, TIER_LABELS, CODE_IDS } from '../data/dpt.js';   // 2026-12-10 v3：關卡名稱照代碼裡的固定清單（CODE_IDS），不照首頁清單
+const lvName=id=>getLevel(id)?.title||id;
+const lvLabel=id=>{ const l=getLevel(id); return l?`${l.emoji||''} ${l.title}`:id; };
+/* v2／v3 結果 → 依 CODE_IDS 位置的狀態（沒有的關卡＝undefined） */
+const tierAt=(r,k)=>{ const j=r.ids?r.ids.indexOf(CODE_IDS[k]):-1; return j>=0?r.tiers[j]:undefined; };
+const colCount=rs=>Math.max(0,...rs.filter(r=>r.valid&&r.version>=2).map(r=>CODE_IDS.indexOf(r.ids[r.ids.length-1])+1));
 
 const V1_STAGE_NAMES=[
   'S1 安全概念','S2 搖桿對應','S3 緊急停止','S4 障礙迴避',
@@ -157,15 +162,15 @@ const dotCls=t=>t>=2?'dot-done':t===1?'dot-part':'dot-none';
 function renderSingle(res){
   const el=document.getElementById('single-result');
   if(!res.valid){ el.innerHTML=`<div class="err">${esc(res.error)}</div>`; return; }
-  if(res.version===2){
+  if(res.version>=2){
     const items=res.tiers.map((t,i)=>{
-      const label=LEVELS[i]?`${LEVELS[i].emoji||''} ${LEVELS[i].title}`:`第 ${i+1} 關`;
+      const label=res.ids?.[i]?lvLabel(res.ids[i]):`第 ${i+1} 關`;
       return `<div class="tagitem"><span class="${dotCls(t)} dot">${dotChar(t)}</span><span>${esc(label)}</span>
         <span style="color:#7aa3b8;margin-left:auto;">${TIER_LABELS[t]}</span></div>`;
     }).join('');
     el.innerHTML=`<div style="margin-bottom:8px;">
       <span style="font-size:20px;font-weight:900;color:#fff;">${res.completed} / ${res.N}</span>
-      <span style="color:#7aa3b8;margin-left:10px;">v2 代碼・產生日期 ${res.date}</span></div>
+      <span style="color:#7aa3b8;margin-left:10px;">v${res.version} 代碼・產生日期 ${res.date}</span></div>${res.partial?`<div class="err" style="margin-bottom:8px">⚠ ${esc(res.note)}</div>`:''}
       <div class="taglist">${items}</div>`;
   }else{
     const items=res.bits.map((b,i)=>`<div class="tagitem"><span class="${b?'dot-done':'dot-none'} dot">${b?'●':'○'}</span>
@@ -190,14 +195,14 @@ function decodeBatch(){
     const name=parts[0]||'（未填）';
     const code=(parts[1]||'').trim();
     const res=decodeAny(code);
-    const totalForPct=res.valid?(res.version===2?res.N:12):null;
+    const totalForPct=res.valid?(res.version>=2?res.N:12):null;
     const pct=res.valid&&totalForPct?Math.round(res.completed/totalForPct*100):null;
     return { name, code, ...res, pct };
   });
 
   const thead=document.getElementById('batch-thead');
-  const maxN=Math.max(0,...batchResults.filter(r=>r.valid&&r.version===2).map(r=>r.N));
-  const dynCols=Array.from({length:maxN},(_,i)=>LEVELS[i]?.title||`第${i+1}關`);
+  const maxN=colCount(batchResults);
+  const dynCols=CODE_IDS.slice(0,maxN).map(lvName);
   thead.innerHTML=`<th>姓名</th><th>格式</th><th>日期</th><th>完成率</th>`+
     dynCols.map(c=>`<th>${esc(c)}</th>`).join('')+`<th>狀態</th>`;
 
@@ -208,14 +213,14 @@ function decodeBatch(){
         <td class="status-err">代碼錯誤</td></tr>`;
     }
     const isFlag=r.pct!=null&&r.pct<50;
-    const dots=r.version===2
-      ? Array.from({length:maxN},(_,i)=> i<r.N ? `<td><span class="dot ${dotCls(r.tiers[i])}">${dotChar(r.tiers[i])}</span></td>` : `<td>—</td>`).join('')
+    const dots=r.version>=2
+      ? Array.from({length:maxN},(_,i)=>{ const t=tierAt(r,i); return t!=null ? `<td><span class="dot ${dotCls(t)}">${dotChar(t)}</span></td>` : `<td>—</td>`; }).join('')
       : `<td colspan="${maxN}" style="color:#7aa3b8;">v1 舊代碼（不對應目前關卡，見下方單一查詢或基本版 decode.html）</td>`;
-    const statusTxt=isFlag?'⚠ 需關注':'✅ 正常';
-    const statusCls=isFlag?'status-flag':'status-ok';
+    const statusTxt=r.partial?'⚠ 只救回部分，請重交':isFlag?'⚠ 需關注':'✅ 正常';
+    const statusCls=r.partial||isFlag?'status-flag':'status-ok';
     return `<tr class="${isFlag?'flag':''}">
-      <td>${esc(r.name)}</td><td>${r.version===2?'v2':'v1'}</td><td>${r.date}</td>
-      <td>${r.completed}/${r.version===2?r.N:12}（${r.pct}%）</td>
+      <td>${esc(r.name)}</td><td>v${r.version}</td><td>${r.date}</td>
+      <td>${r.completed}/${r.version>=2?r.N:12}（${r.pct}%）</td>
       ${dots}
       <td class="${statusCls}">${statusTxt}</td></tr>`;
   }).join('');
@@ -243,17 +248,17 @@ document.getElementById('btn-batch').onclick=decodeBatch;
 
 document.getElementById('btn-csv').onclick=()=>{
   if(!batchResults.length){ alert('請先按「批次解析」'); return; }
-  const maxN=Math.max(0,...batchResults.filter(r=>r.valid&&r.version===2).map(r=>r.N));
-  const dynCols=Array.from({length:maxN},(_,i)=>LEVELS[i]?.title||`第${i+1}關`);
+  const maxN=colCount(batchResults);
+  const dynCols=CODE_IDS.slice(0,maxN).map(lvName);
   const header=['姓名','格式','日期','完成','總關卡','完成率(%)','狀態',...dynCols,'備註'];
   const rows=batchResults.map(r=>{
     if(!r.valid)return[r.name,'','','','','','代碼錯誤',...dynCols.map(()=>''),r.error];
     const flag=r.pct!=null&&r.pct<50;
-    const dots=r.version===2
-      ? Array.from({length:maxN},(_,i)=>i<r.N?r.tiers[i]:'')
+    const dots=r.version>=2
+      ? Array.from({length:maxN},(_,i)=>tierAt(r,i)??'')
       : dynCols.map(()=>'');
-    return[r.name,r.version===2?'v2':'v1',r.date,r.completed,r.version===2?r.N:12,r.pct,
-      flag?'需關注':'正常',...dots,r.version===1?'v1 舊代碼不對應目前關卡':''];
+    return[r.name,'v'+r.version,r.date,r.completed,r.version>=2?r.N:12,r.pct,
+      r.partial?'只救回部分':flag?'需關注':'正常',...dots,r.version===1?'v1 舊代碼不對應目前關卡':(r.partial?r.note:'')];
   });
   const csv=[header,...rows].map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n');
   const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8'});
@@ -274,10 +279,11 @@ document.getElementById('btn-print').onclick=()=>window.print();
    最嚴謹的驗證方式：確保貼進 Apps Script 的邏輯跟這個頁面用的
    decodeAny() 是同一套演算法，不是憑印象重寫的另一份）。
    ═══════════════════════════════════════════════ */
-const GAS_CODE = `// DPT Decoder v1+v2 — 貼入 Google Apps Script 後儲存（需 V8 執行階段）
+const GAS_CODE_BODY = `// DPT Decoder v1+v2+v3 — 貼入 Google Apps Script 後儲存（需 V8 執行階段）
+// ⚠ 2026-12-10 起學習代碼改成 v3（開頭 N3）：舊版腳本讀不到，請整份重新貼上
 // 用法：
 //   既有表：=DPT_DECODE(A2)      舊版，只認 v1，原封不動保留
-//   新表：  =DPT_DECODE_ANY(A2)  新版，v1/v2 都認得，回傳格式見下方註解
+//   新表：  =DPT_DECODE_ANY(A2)  新版，v1/v2/v3 都認得，回傳格式見下方註解；第一列可放 =DPT_HEADER_ANY() 當欄位名稱
 
 // ── v1（基本版舊格式，原封不動）──
 const DPT_W = [3,7,11,13,17,19,23,29,31,37,41,43];
@@ -357,24 +363,67 @@ function decodeV2_(code) {
   return { valid:true, version:2, date, N, tiers, completed: tiers.filter(t=>t>=2).length };
 }
 
+// ── v3（2026-12-10 起的新代碼，開頭 N3；中間的「-」只是方便抄，會自動略過）──
+// v2 在關卡超過 31 關時會解錯，所以改成 v3。關卡順序用固定清單 ND3_IDS（只往後加）。
+function clean_(code) { return String(code || '').toUpperCase().replace(/[\\s\\-_]/g, ''); }
+function ksBits_(dateKey, nbits) {
+  let out = 0n, have = 0, i = 0;
+  while (have < nbits) { out |= keystream48_(dateKey * 97 + i) << BigInt(have); have += 48; i++; }
+  return out & ((1n << BigInt(nbits)) - 1n);
+}
+function dateStr_(dateKey) {
+  const yy = Math.floor(dateKey/10000), mm = Math.floor((dateKey%10000)/100), dd = dateKey % 100;
+  return \`20\${String(yy).padStart(2,'0')}-\${String(mm).padStart(2,'0')}-\${String(dd).padStart(2,'0')}\`;
+}
+function decodeV3_(code) {
+  const body = code.slice(2);
+  if (body.length < 7) return { valid:false, error:'長度太短' };
+  const dateStr = body.slice(0,4), chkStr = body.slice(-2), dataStr = body.slice(4,-2);
+  let dateKey, enc;
+  try { dateKey = Number(bigFromBase36_(dateStr)); enc = bigFromBase36_(dataStr); }
+  catch(e) { return { valid:false, error:'非法字元' }; }
+  if (dateKey < 10101 || dateKey > 991231) return { valid:false, error:'日期範圍異常' };
+  if (checksumV2_(dateStr, dataStr) !== Number(bigFromBase36_(chkStr))) return { valid:false, error:'⚠️ Checksum 不符，代碼可能已竄改或打錯字' };
+  const payload = enc ^ ksBits_(dateKey, dataStr.length * 6);
+  const N = Number(payload & 127n);
+  if (N < 1 || N > ND3_IDS.length) return { valid:false, error:'關卡數量異常（代碼損毀，或這份腳本比網站舊，請重新複製腳本）' };
+  const tiers = [];
+  for (let i=0;i<N;i++) tiers.push(Number((payload >> BigInt(7+2*i)) & 3n));
+  return { valid:true, version:3, date:dateStr_(dateKey), N, tiers, first:0, completed: tiers.filter(t=>t>=2).length };
+}
+// v2 壞代碼救援：2026-07-26 起 v2 關卡數溢位；2026-10-01 起救回第 2～14 關（開放飛行、t01～t11、足球），更早的請學生重交
+function fixV2_(r, code) {
+  if (!r.valid) return r;
+  const dk = Number(bigFromBase36_(code.slice(2,6)));
+  if (dk < 260726) return Object.assign({}, r, { first:0 });
+  if (dk < 261001) return { valid:false, error:'舊版代碼（關卡太多編不下），請學生重新產生代碼' };
+  const payload = bigFromBase36_(code.slice(6,-2)) ^ keystream48_(dk);
+  const tiers = []; for (let i=1;i<14;i++) tiers.push(Number((payload >> BigInt(5+2*i)) & 3n));
+  return { valid:true, version:2, partial:true, date:r.date, N:tiers.length, tiers, first:1, completed: tiers.filter(t=>t>=2).length };
+}
+
 // 統一入口：=DPT_DECODE_ANY(A2)
-// 回傳一列：[版本, 日期, 完成數, 總關卡數, 完成率(%), 每關狀態...]
-// 每關狀態：0=未開始 1=進行中 2=已完成 3=已完成(多次挑戰)；v1 代碼會回傳 0/1（沒有中間級別）
+// 回傳一列：[版本, 日期, 完成數, 總關卡數, 完成率(%), 每關狀態（照 ND3_IDS 順序，欄位名稱用 =DPT_HEADER_ANY()）...]
+// 每關狀態：0=未開始 1=進行中 2=已完成 3=已完成(多次挑戰)；空白＝這份代碼沒有這關；v1 代碼回傳 0/1
 function DPT_DECODE_ANY(code) {
-  const c = String(code || '').trim().toUpperCase();
-  if (c.startsWith('N2')) {
-    const r = decodeV2_(c);
+  const c = clean_(code);
+  if (c.startsWith('N3') || c.startsWith('N2')) {
+    const r = c.startsWith('N3') ? decodeV3_(c) : fixV2_(decodeV2_(c), c);
     if (!r.valid) return [[r.error]];
-    const names = r.tiers.map((_,i) => ND_LEVEL_NAMES[i] || ('第'+(i+1)+'關'));
-    return [['v2', r.date, r.completed, r.N, Math.round(r.completed/r.N*100), ...r.tiers]];
+    const cols = ND3_IDS.map((_,i) => (i >= r.first && i < r.first + r.N) ? r.tiers[i - r.first] : '');
+    return [[r.partial ? 'v2（只救回部分，請重交）' : 'v' + r.version, r.date, r.completed, r.N, Math.round(r.completed/r.N*100), ...cols]];
   }
   // 否則當 v1 解
   const v1 = DPT_DECODE(c);
   if (v1[0].length === 1) return v1; // 錯誤訊息原樣傳回
   const [date, completed, ...bits] = v1[0];
   return [['v1', date, completed, 12, Math.round(completed/12*100), ...bits]];
-}`;
+}
+function DPT_HEADER_ANY() { return [['版本','日期','完成數','總關卡數','完成率(%)', ...ND3_NAMES]]; }
+`;
 
+/* 固定關卡清單（id 與名稱）從 dpt.js／manifest 產生，接在腳本最後——以後加關卡只改 dpt.js CODE_IDS，重新複製腳本即可 */
+const GAS_CODE = GAS_CODE_BODY+`\n\n// 固定關卡清單（自動產生，${new Date().toISOString().slice(0,10)}）\nconst ND3_IDS = ${JSON.stringify(CODE_IDS)};\nconst ND3_NAMES = ${JSON.stringify(CODE_IDS.map(lvName))};\n`;
 document.getElementById('gas-code').textContent=GAS_CODE;
 document.getElementById('btn-copy-gas').onclick=()=>{
   navigator.clipboard.writeText(GAS_CODE)

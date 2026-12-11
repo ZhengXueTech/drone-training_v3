@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<!-- newdrone 無人機飛行模擬器 © 2026 何政學（新北市立中正國民中學）｜授權 CC BY-NC-SA 4.0（姓名標示─非商業性─相同方式分享），見 LICENSE.md；請保留本聲明 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>無人機足球 戰術板｜newdrone</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27><text y=%2713%27 font-size=%2713%27>🎯</text></svg>">
+<script type="importmap">
+{ "imports": { "three": "../../vendor/three-0.184.0/three.module.min.js" } }
+</script>
+<link rel="stylesheet" href="tactics.css">
+</head>
+<body>
+<aside id="side">
+  <a class="home" href="../../index.html">← 回首頁</a>
+  <h1>🎯 戰術板 <small>AI 對戰</small></h1>
+  <div class="hint">幫兩隊各選一套戰術，讓 AI 照著打，看看會發生什麼事。</div>
+  <div class="seg" id="pane-tabs"><button data-v="3d">🎥 單場 3D</button><button data-v="stats">📊 多場統計</button></div>
+
+  <div class="row" id="teamview-row"><span class="lab">兩隊設定</span><span class="seg sm" id="teamview"><button data-v="cmp">對照表</button><button data-v="cards">分開卡片</button></span></div>
+  <section id="teamcmp"></section>
+  <section class="team blue" id="team0"></section>
+  <section class="team red" id="team1"></section>
+
+  <section>
+    <div class="row"><span class="lab">比賽長度</span><select id="dur"><option value="30">30 秒</option><option value="60">1 分鐘</option><option value="120">2 分鐘</option><option value="180">3 分鐘（一節）</option></select></div>
+    <details><summary>更多設定</summary>
+      <div class="row"><span class="lab">機型</span><select id="feel"><option value="std">有刷</option><option value="race">無刷</option></select></div>
+      <div class="row"><label><input type="checkbox" id="hitfx"> 撞擊後滾地／卡網</label></div>
+      <div class="row"><span class="lab">球場樣式</span><select id="arstyle"></select></div>
+      <div class="row"><span class="lab">場地畫質</span><select id="gfx"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低</option><option value="classic">經典</option></select></div>
+      <div class="row"><span class="lab">亂數種子</span><input type="number" id="seed" min="1" step="1"><button id="b-dice" title="碰撞有隨機成分；換種子＝同樣戰術再打一場">🎲</button></div>
+      <div class="hint">同一顆種子＋同樣設定＝每次結果一樣。</div>
+    </details>
+    <button id="b-run" class="big">▶ 開打</button>
+    <div class="row" id="lv-row"><span class="lab">🎮 我來飛</span><select id="lv-seat"></select><button id="b-live">下場</button></div>
+    <div class="hint">普通搖桿或鍵盤飛一台，其他五台照兩隊卡片的戰術打。比賽中用十字鍵（鍵盤 R／F／Q／E）指揮隊友。</div>
+  </section>
+
+  <section>
+    <h2>比賽結果</h2>
+    <div id="result" class="hint">按「開打」開始。</div>
+  </section>
+
+  <footer>
+    開發：新北市立中正國民中學 何政學教師｜推廣：新北市立中正國中自造教育及科技中心<br>
+    授權：CC BY-NC-SA 4.0（作者自主開發，歡迎各校非商業使用）
+  </footer>
+</aside>
+
+<main id="stage">
+  <canvas id="c"></canvas>
+  <div id="hud"><span class="b">藍 <b id="sa">0</b></span><span class="t" id="clock">0:00</span><span class="r"><b id="sb">0</b> 紅</span></div>
+  <div id="phase"></div>
+  <div id="views">
+    <div class="seg" id="cammode"><button data-v="orbit">🔄 環繞</button><button data-v="follow">🎯 跟拍</button><button data-v="fpv">👁️ 第一人稱</button><button data-v="free">✈️ 自由飛行</button></div>
+    <select id="camdrone" title="跟拍／第一人稱的機子（也可按 1–6）"></select>
+    <div id="presets"><button data-v="angle">斜視</button><button data-v="blue">藍方飛手</button><button data-v="red">紅方飛手</button><button data-v="top">俯視</button><button data-v="side">側面</button><button data-v="goalB">藍門後</button><button data-v="goalR">紅門後</button></div>
+  </div>
+  <div id="opts">
+    路線 <span class="seg sm" id="trail"><button data-v="3">最近 3 秒</button><button data-v="8">最近 8 秒</button><button data-v="0">關</button></span>
+    <label><input type="checkbox" id="showjob" checked> 顯示任務</label>
+  </div>
+  <div id="busy">計算中…</div>
+  <div id="live" style="display:none">
+    <div id="lv-tac"></div>
+    <div id="lv-warn"></div>
+    <div id="lv-count"></div>
+    <div id="lv-help"></div>
+    <div id="lv-toast"></div>
+    <div id="lv-btns"><button id="lv-pause">⏸ 暫停（Esc）</button><button id="lv-cam">🎥 換視角（C）</button><button id="lv-quit">✕ 結束這場</button></div>
+  </div>
+  <div id="setbar"><span id="setlab"></span><span class="seg sm" id="setbtns"></span><button id="b-endrep" title="結束重播">✕</button></div>
+  <section id="pane-stats"></section>
+  <div id="sx-tip"></div>
+  <div id="timeline">
+    <button id="t-start" title="回到開頭">⏮</button>
+    <button id="t-back" title="退 1 秒（Shift＋←）／逐格（←）">◀</button>
+    <button id="t-play" title="播放／暫停（空白鍵）">▶</button>
+    <button id="t-fwd" title="進 1 秒（Shift＋→）／逐格（→）">▶▏</button>
+    <select id="t-rate"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+    <span id="t-time"></span>
+    <span class="hint" id="camhint"></span>
+    <div id="track"><div id="ticks"></div><input type="range" id="t-range" min="0" max="60" step="0.0166667" value="0"></div>
+  </div>
+</main>
+
+<div id="filewarn" style="display:none;position:fixed;inset:0;z-index:99;background:rgba(4,10,20,.94);color:#fff;align-items:center;justify-content:center;text-align:center;font-size:22px;line-height:1.8;padding:30px">
+  <div>⚠ 戰術板不能直接雙擊 index.html 打開（瀏覽器會擋掉程式，畫面不會動）<br>
+  請改成雙擊同一個資料夾裡的 <b style="color:#ffd166">「啟動戰術板.bat」</b><br>
+  <span style="font-size:16px;color:#9cc4ef">它會開一個本機伺服器，再自動打開 http://localhost:8767/pages/tactics/index.html<br>（或在專案根目錄執行 python tools/serve.py 8765，開 http://localhost:8765/pages/tactics/index.html）</span></div></div>
+<script>if(location.protocol==='file:')document.getElementById('filewarn').style.display='flex';</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

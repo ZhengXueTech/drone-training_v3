@@ -1,0 +1,137 @@
+/* newdrone 戰術板（AI 對戰）© 2026 何政學｜CC BY-NC-SA 4.0 */
+html,body{margin:0;height:100%;overflow:hidden;background:#06101e;color:#dbe8f6;
+  font-family:"Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;font-size:14px}
+body{display:flex}
+button,select,input{font:inherit;color:inherit}
+button{background:#13243c;border:1px solid #2b4568;border-radius:7px;padding:4px 9px;cursor:pointer}
+button:hover{background:#1b3354}
+button.on{background:#2a5a9a;border-color:#6aa8ff;color:#fff}
+button:disabled{opacity:.4;cursor:default}
+button.big{width:100%;padding:9px;font-size:17px;font-weight:700;background:#1d5a3a;border-color:#3fae72;margin-top:10px}
+button.big:hover{background:#25704a}
+select,input[type=number]{background:#0d1a2c;border:1px solid #2b4568;border-radius:6px;padding:3px 6px}
+select{font-size:15px}
+#side{width:360px;flex:none;overflow-y:auto;background:#0a1626;border-right:1px solid #1d3352;padding:10px 12px 14px;box-sizing:border-box}
+h1{font-size:20px;margin:2px 0 4px}
+h1 small{font-size:13px;color:#7f9bbd}
+h2{font-size:15px;margin:0 0 6px;color:#9cc4ef}
+section{border-top:1px solid #1d3352;padding:10px 0;margin-top:8px}
+section.team{border:1px solid #1f3757;border-radius:10px;padding:8px 10px;margin-top:10px}
+section.team.blue{border-color:#2f5fae;background:rgba(40,90,200,.08)}
+section.team.red{border-color:#ae3f3a;background:rgba(200,60,50,.08)}
+details summary{cursor:pointer;color:#9cc4ef;margin:6px 0}
+.hint{font-size:12px;color:#7f9bbd;line-height:1.5}
+.desc{font-size:13px;color:#c9dbef;line-height:1.5;margin:2px 0 4px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0;flex-wrap:wrap}
+.lab{min-width:62px;color:#9cc4ef}
+.seg{display:inline-flex;border:1px solid #2b4568;border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;border-right:1px solid #2b4568;padding:3px 10px}
+.seg button:last-child{border-right:0}
+#result table{width:100%;border-collapse:collapse;font-size:13px;color:#dbe8f6}
+#result td{padding:2px 3px;border-top:1px solid #15283f}
+#result tr.ev{cursor:pointer}
+#result tr.ev:hover td{background:#132a49}
+#result .big{font-size:22px;font-weight:800;text-align:center;margin-bottom:6px}
+#result .bl{color:#5aa8ff}#result .rd{color:#ff6a5a}
+footer{margin-top:10px;font-size:11px;color:#6a84a5;line-height:1.5}
+#stage{flex:1;position:relative;min-width:0}
+#c{width:100%;height:calc(100% - 66px);display:block;touch-action:none}
+#hud{position:absolute;top:8px;left:55%;transform:translateX(-50%);background:rgba(8,18,34,.85);border:1px solid #2b4568;border-radius:10px;padding:4px 16px;font-size:22px;font-weight:800;display:flex;gap:16px;align-items:center}
+#hud .b{color:#5aa8ff}#hud .r{color:#ff6a5a}#hud .t{color:#fff;font-variant-numeric:tabular-nums}
+#phase{position:absolute;top:56px;left:55%;transform:translateX(-50%);background:rgba(8,18,34,.85);border:1px solid #6b5a2a;border-radius:8px;padding:3px 12px;font-size:14px;font-weight:600;color:#ffd166;white-space:nowrap}
+#phase:empty{display:none}
+#views{position:absolute;top:8px;left:8px;display:flex;flex-direction:column;gap:5px;align-items:flex-start}
+#views .seg button{padding:4px 10px}
+#presets{display:flex;gap:4px;flex-wrap:wrap;max-width:330px}
+#presets button{padding:2px 8px;font-size:13px;background:rgba(19,36,60,.85)}
+#camhint{max-width:60%}
+#opts{position:absolute;top:8px;right:10px;display:flex;gap:8px;align-items:center;background:rgba(8,18,34,.8);padding:4px 8px;border-radius:8px}
+#busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:24px;background:rgba(4,10,20,.6)}
+#timeline{position:absolute;left:0;right:0;bottom:0;height:66px;background:#0a1626;border-top:1px solid #1d3352;padding:6px 12px;box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+#t-time{min-width:110px;font-variant-numeric:tabular-nums}
+#timeline .hint{margin-left:auto}
+#track{position:relative;flex-basis:100%;height:24px}
+#t-range{position:absolute;left:0;right:0;top:8px;width:100%;margin:0}
+#ticks{position:absolute;inset:0;pointer-events:none}
+#ticks span{position:absolute;transform:translateX(-50%);font-size:12px;line-height:1;top:-3px}
+#ticks .bk{top:14px;height:4px;transform:none;border-radius:2px}
+
+.team h3{font-size:13px;margin:8px 0 2px;color:#9cc4ef;font-weight:700}
+.team h3 small{font-weight:400;color:#7f9bbd}
+.team .seg button{padding:2px 8px}
+
+/* 競技場（core/soccer-arena.js）自帶的關卡 HUD（計分條、DRONE INFO、搖桿圖）在戰術板用不到，會蓋到介面 → 藏起來 */
+#ar-hud{display:none!important}
+
+/* ── 第 3 步：分頁、重播節次、多場統計 ── */
+#pane-tabs{display:flex;width:100%;margin-top:8px}#pane-tabs button{flex:1;padding:7px 4px;font-size:15px}
+#setbar{position:absolute;top:96px;left:55%;transform:translateX(-50%);display:none;gap:8px;align-items:center;background:rgba(8,18,34,.88);border:1px solid #2b4568;border-radius:8px;padding:4px 10px;white-space:nowrap}
+#setbar .seg button{padding:2px 10px}
+#pane-stats{position:absolute;inset:0;display:none;overflow-y:auto;background:#07121f;padding:14px 18px;box-sizing:border-box;z-index:4}
+#pane-stats h3{font-size:15px;color:#9cc4ef;margin:18px 0 6px}
+.sx-ctrl{border:1px solid #1f3757;border-radius:10px;padding:8px 12px;background:#0a1626}
+.sx-ctrl .seg button{padding:5px 12px}
+button.go{background:#1d5a3a;border-color:#3fae72;font-weight:700;padding:6px 16px}
+#sx-bar{width:220px;height:8px;background:#13243c;border-radius:4px;overflow:hidden}#sx-bar i{display:block;height:100%;width:0;background:#3fae72}
+.sx-t{border-collapse:collapse;font-size:13px;width:100%}
+.sx-t th,.sx-t td{border:1px solid #1d3352;padding:4px 7px;text-align:center}.sx-t td:first-child{text-align:left}
+.sx-t th{background:#0f1f33;color:#9cc4ef;font-weight:600}
+.sx-m{border-collapse:collapse;font-size:13px}.sx-m th,.sx-m td{border:1px solid #1d3352;padding:6px 10px;text-align:center;min-width:92px}.sx-m th{background:#0f1f33;color:#9cc4ef}
+.sx-hists{display:flex;flex-wrap:wrap;gap:12px}.sx-h{background:#0a1626;border:1px solid #1d3352;border-radius:8px;padding:6px 8px}.sx-h .cap{font-size:12px;color:#c9dbef;margin-bottom:2px;max-width:300px}
+i.lg{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:middle;margin:0 2px 0 6px}
+.sx-picks details{border:1px solid #1d3352;border-radius:8px;padding:6px 10px;margin:6px 0;background:#0a1626}
+.sx-picks summary{cursor:pointer}.sx-picks summary button{margin-left:6px;font-size:12px;padding:2px 8px}
+.sx-list{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}.sx-list button{font-size:12px;padding:2px 7px}
+#sx-tip{position:fixed;display:none;background:rgba(6,14,28,.95);border:1px solid #3a5f8f;border-radius:6px;padding:3px 8px;font-size:12px;pointer-events:none;z-index:9}
+
+/* 12/08 戰術檔位：壓上 2 → 壓下 2 */
+.ladder{display:flex;flex-wrap:wrap;gap:3px}
+.ladder button{display:flex;flex-direction:column;align-items:center;min-width:52px;padding:3px 5px;border:1px solid #2c4466;background:#12233a;color:#cfe0f5;border-radius:6px;font-size:11px;line-height:1.25;cursor:pointer}
+.ladder button b{font-size:12px;color:#9cc4ef}
+.ladder button.on{background:#2a5ea8;border-color:#5b8fd6;color:#fff}
+.ladder button.on b{color:#fff}
+
+/* 12/09 我來飛 */
+#lv-row select{flex:1;min-width:0}
+#lv-row button{padding:4px 12px;font-weight:700;background:#1f6f43;border:1px solid #3aa86b;color:#fff;border-radius:6px;cursor:pointer}
+body.living #side{pointer-events:none;opacity:.45}
+body.living #timeline,body.living #opts{display:none}   /* 12/10：比賽中上方鏡頭按鈕留著（老師要能自由換視角） */
+#live{position:absolute;inset:0;pointer-events:none}
+#lv-tac{position:absolute;left:12px;bottom:14px;background:rgba(8,18,34,.88);border:1px solid #2b4568;border-radius:10px;padding:8px 10px;font-size:13px;min-width:210px}
+#lv-tac .lad{display:flex;flex-direction:column;gap:2px;margin:4px 0}
+#lv-tac .lad span{padding:2px 8px;border-radius:5px;color:#8fa6c3}
+#lv-tac .lad span.on{background:#2a5ea8;color:#fff;font-weight:700}
+#lv-tac .gp{margin-top:4px;color:#ffd166}
+#lv-warn{position:absolute;top:92px;left:55%;transform:translateX(-50%);font-size:20px;font-weight:800;color:#ffd166;text-shadow:0 1px 3px #000}
+#lv-count{position:absolute;top:38%;left:55%;transform:translate(-50%,-50%);font-size:120px;font-weight:900;color:#fff;text-shadow:0 3px 10px #000}
+#lv-help{position:absolute;right:12px;bottom:56px;background:rgba(8,18,34,.85);border:1px solid #2b4568;border-radius:10px;padding:6px 10px;font-size:12.5px;line-height:1.7;color:#cfe0f5;max-width:330px}
+#lv-help kbd{background:#1d3352;border:1px solid #3b5a85;border-radius:4px;padding:0 5px;font-size:12px}
+#lv-btns{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;pointer-events:auto}
+#lv-btns button{padding:5px 12px;border-radius:6px;border:1px solid #3b5a85;background:#12233a;color:#fff;cursor:pointer}
+
+/* 12/09 兩隊對照表 */
+#teamcmp{margin:6px 0 10px}
+table.cmp{width:100%;border-collapse:collapse;font-size:12.5px}
+table.cmp th,table.cmp td{padding:2px 3px;border-bottom:1px solid #1d3352;text-align:left;vertical-align:middle}
+table.cmp th{color:#9cc4ef;font-weight:600;white-space:nowrap;width:64px}
+table.cmp tr:first-child th.b{color:#5aa8ff}table.cmp tr:first-child th.r{color:#ff6a5a}
+table.cmp select{width:100%;font-size:12px;padding:2px;background:#12233a;color:#e6eef8;border:1px solid #2c4466;border-radius:4px}
+table.cmp tr.sec td{color:#7f8ea3;font-size:11.5px;padding-top:8px;border-bottom:0}
+table.cmp tr.diff th,table.cmp tr.diff td{background:rgba(255,209,102,.13)}
+table.cmp tr.diff th{color:#ffd166}
+table.cmp .na{color:#4d6280;padding-left:6px}
+.cmp-btns{display:flex;gap:5px;margin:6px 0 2px}
+.cmp-btns button{flex:1;padding:3px 4px;font-size:12px;background:#12233a;color:#cfe0f5;border:1px solid #2c4466;border-radius:5px;cursor:pointer}
+
+/* 12/10 個人設定：位置小標 */
+.team .pos{margin:8px 0 2px;font-size:12.5px;font-weight:700;color:#cfe0f5;border-left:3px solid #3b5a85;padding-left:6px}
+
+/* 12/10 設定組合提醒 */
+.warn{margin:6px 0;padding:6px 8px;border:1px solid #8a6d1f;background:rgba(255,209,102,.08);border-radius:6px;font-size:12px;color:#f3dea0;line-height:1.5}
+.warn ul{margin:3px 0 0;padding-left:18px}
+
+/* 12/10 回首頁 */
+#side .home{display:inline-block;font-size:12px;color:#9cc4ef;text-decoration:none;margin-bottom:2px}
+#side .home:hover{color:#fff}
+
+#lv-toast{position:absolute;top:140px;left:55%;transform:translateX(-50%);background:rgba(8,18,34,.9);border:1px solid #3b5a85;border-radius:8px;padding:5px 14px;font-size:15px;color:#fff;opacity:0;transition:opacity .25s;pointer-events:none}

@@ -164,7 +164,7 @@
   </table>
 
   <details class="no-print"><summary>📮 沒有雲端的學校用：產生成績代碼（DPT）</summary><div class="sect" style="margin:0 16px 16px">
-    <h2>🔑 成績代碼（DPT v2）</h2>
+    <h2>🔑 成績代碼（DPT v3）</h2>
     <p class="sub">代碼濃縮了目前進度，用來貼到 Google 表單提交、免打字回報。</p>
     <button class="primary" id="btn-gen">🔄 產生代碼</button>
     <div id="code-out">
@@ -212,7 +212,7 @@
 import { applySiteTheme } from '../core/v3-site.js'; applySiteTheme();   // 2026-11-29 跟首頁同一個主題
 import { progress } from '../data/progress.js';
 import { LEVELS } from '../data/levels-manifest.js';
-import { encodeV2, tierFor, TIER_LABELS } from '../data/dpt.js';
+import { encodeV3, prettyCode, tierFor, TIER_LABELS } from '../data/dpt.js';   // 2026-12-10 學習代碼改 v3（v2 超過 31 關會解錯）
 
 progress.migrateLegacy();
 
@@ -341,8 +341,7 @@ document.getElementById('btn-csv').onclick=()=>{
 };
 
 document.getElementById('btn-gen').onclick=()=>{
-  const tiers=currentRows.map(r=>r.tier);
-  const code=encodeV2(LEVELS,tiers,new Date());
+  const code=prettyCode(encodeV3(id=>tierFor(progress.get(id)),new Date()));   // v3：照固定關卡清單（dpt.js CODE_IDS），跟首頁清單、彩蛋開關無關
   document.getElementById('code-text').textContent=code;
   document.getElementById('code-out').style.display='block';
 };
@@ -425,8 +424,7 @@ function populateCertificate(){
   document.getElementById('cert-date').textContent=
     '簽發日期：'+today.toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric'});
 
-  const tiers=currentRows.map(r=>r.tier);
-  const code=encodeV2(LEVELS,tiers,today);
+  const code=prettyCode(encodeV3(id=>tierFor(progress.get(id)),today));
   document.getElementById('cert-code').textContent='驗證代碼：'+code;
 }
 function showCertificate(){
