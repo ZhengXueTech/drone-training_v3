@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<!-- newdrone 無人機飛行模擬器 © 2026 何政學（新北市立中正國民中學）｜授權 CC BY-NC-SA 4.0（姓名標示─非商業性─相同方式分享），見 LICENSE.md；請保留本聲明 -->
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>規則小學堂｜newdrone</title>
+<script type="importmap">
+{ "imports": { "three": "../vendor/three-0.184.0/three.module.min.js" } }
+</script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#040810;font-family:"Noto Sans TC","Microsoft JhengHei",sans-serif}
+  #c{width:100%;height:100%;display:block;touch-action:none}
+  body.nd-portrait #c{height:60%}
+  #ver{opacity:.9;position:fixed;left:10px;bottom:4px;font-size:10px;color:#8fb0cc;z-index:21}
+  #team{position:fixed;left:50%;top:92px;transform:translateX(-50%);z-index:26;display:none;gap:8px;align-items:center;background:#fff;border:3px solid #14181F;padding:6px 10px;color:#14181F;font-size:16px;font-weight:900;white-space:nowrap}
+  #team span{padding:3px 10px;font-weight:900}
+  #team span.ok{background:#41C463}#team span.no{background:#E8352E;color:#fff}
+  #team i{display:inline-block;width:170px;height:16px;border:2px solid #14181F;background:#fff;overflow:hidden;vertical-align:middle}#team i b{display:block;height:100%;background:#F0932B}
+  #skip{position:fixed;right:16px;bottom:18px;z-index:56;display:none;min-height:46px;padding:0 18px;border:2px solid #14181F;border-radius:8px;background:#fff;color:#14181F;font:700 16px "Noto Sans TC","Microsoft JhengHei",sans-serif;cursor:pointer}
+  /* 示範時收起飛行儀表，畫面只留球場和講解員 */
+  body.demo #nd-hud{visibility:hidden} #ar-sticks{display:none!important}
+  body.nd-portrait #skip{bottom:auto;top:calc(60% + 10px)}
+  @media(max-width:760px),(max-height:520px){body:has(.nd-modal-bg) #nd-host{display:none!important}#team{top:64px;font-size:12px;padding:5px 7px;gap:5px}#team span{padding:2px 8px}}
+  /* v0.6 字幕＝小正的對話框：上面一行小標（規則幾、規則名稱），下面一句話 */
+  #rule{display:none}
+  body.demo #nd-host{gap:16px;left:8px;bottom:10px}body.demo #nd-host .pic{width:180px}
+  body.demo #nd-host .say{position:relative;margin:0 0 46px;border:3px solid #14181F;border-radius:16px;padding:12px 22px 14px;font-size:24px;line-height:1.45;font-weight:900;max-width:min(620px,56vw)}
+  body.demo #nd-host .say::after{content:"";position:absolute;left:-13px;bottom:26px;width:20px;height:20px;background:#fff;border:solid #14181F;border-width:0 0 3px 3px;transform:rotate(45deg) skew(12deg,12deg)}
+  #nd-host .say[data-ttl]::before{content:attr(data-ttl);display:block;color:#1F6CAB;font-size:18px;border-bottom:2px solid #D3DAE0;padding-bottom:5px;margin-bottom:7px}
+  #nd-host mark{background:none;color:#1F6CAB}
+  @media(max-width:760px),(max-height:520px){body.demo #nd-host .pic{width:104px}body.demo #nd-host .say{font-size:16px;padding:7px 13px 9px;margin-bottom:16px;max-width:min(500px,calc(100vw - 172px))}#nd-host .say[data-ttl]::before{font-size:13px;padding-bottom:3px;margin-bottom:4px}body.demo #nd-host .say::after{bottom:14px;width:14px;height:14px;left:-10px}}
+  .duo{display:flex;justify-content:center;align-items:flex-end;gap:10px}.duo #doll{margin:0;float:none}.duo canvas{width:190px;height:190px;background:#1D3B5E;border:2px solid #14181F;border-radius:8px}
+  #doll{height:190px;margin:-4px auto 6px;text-align:center}#doll svg{height:100%;width:auto}#doll.big{height:270px}
+  @media(max-height:520px){#doll{height:96px;float:left;margin:0 12px 0 0}#doll.big{height:150px}}@media(max-width:760px){#doll{height:140px}#doll.big{height:190px}.duo canvas{width:130px;height:130px}}@media(max-height:520px){.duo canvas{width:110px;height:110px}}
+  /* 選單：白底黑框，跟小正同一套 */
+  .nd-modal-bg{background:rgba(20,24,31,.42)!important}
+  .nd-modal:not(.nd-panel){background:#fff!important;color:#14181F!important;border:3px solid #14181F!important;border-radius:10px!important;box-shadow:none!important}
+  .nd-modal:not(.nd-panel) h1{color:#14181F!important;font-size:28px!important;font-weight:900}
+  .nd-modal:not(.nd-panel) p{font-size:16px}
+  .nd-modal:not(.nd-panel) .btns button{background:#fff!important;color:#14181F!important;border:2px solid #14181F!important;border-radius:6px!important;font-weight:900!important;min-height:46px}
+  .nd-modal:not(.nd-panel) .btns button:hover{background:#D6ECF5!important}
+  /* 選單開著時，小正的話放在頭上、排成窄窄一欄，不蓋到選單 */
+  @media(min-width:1000px) and (min-height:521px){body:has(.nd-modal-bg) #nd-host{flex-direction:column-reverse;align-items:flex-start;gap:12px}body:has(.nd-modal-bg) #nd-host .say{margin:0 0 0 8px;font-size:18px;max-width:min(250px,calc(50vw - 330px));box-sizing:border-box}
+  body.demo:has(.nd-modal-bg) #nd-host .say::after{left:44px;bottom:-12px;border-width:0 3px 3px 0;transform:rotate(45deg)}}
+  @media(max-width:999px){body:has(.nd-modal-bg) #nd-host{display:none!important}}
+  /* v0.9 現在選到哪一個：橘底、粗黑框、前面有箭頭（原本的白框在白底上看不到） */
+  .nd-modal:not(.nd-panel) .btns button.gp-focus{background:#F0932B!important;outline:4px solid #14181F!important;outline-offset:1px;transform:scale(1.07)}
+  .nd-modal:not(.nd-panel) .btns button.gp-focus::before{content:"▶ "}
+  .nd-modal:not(.nd-panel) .btns button{transition:none}
+  .gphint{margin:16px 0 0!important;padding-top:10px;border-top:2px solid #D3DAE0;text-align:center!important;font-size:15px!important;font-weight:700}
+  .gphint kbd,#skip kbd{display:inline-block;min-width:26px;padding:0 6px;border:2px solid #14181F;border-radius:14px;background:#41C463;color:#14181F;font:900 15px/24px inherit;text-align:center}.gphint kbd.b{background:#E8352E;color:#fff}
+  body.demo.nd-portrait #team{left:10px;transform:none;top:calc(60% + 12px)}body.demo.nd-portrait #team i{width:84px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ver">NEWDRONE RULE-CLASS v0.14</div>
+<div id="rule"></div><div id="team"></div><div id="call" role="status"></div>
+<button id="skip">跳過示範（Enter）</button>
+<script>globalThis.__ndArmOff=true;   /* 規則教室只學規則，不用先起槳 */</script>
+<script type="module">
+/* ============================================================
+   規則教室 v0.5（2026-12-30；畫面效果在 core/rule-show.js）：五條規則，每條都是 看 → 飛 → 判
+   順序＝比賽順序：起飛信號 → 前鋒得分 → 整顆穿過 → 得分後回半場 → 守門。網址加 ?l=start|striker|whole|return|keep 可直接開某一條。
+   「得分後先回半場」老師定案：照正式規則，全隊三台都回到自己的半場才能再攻。
+   · 示範＝照時間表走的動畫（每次都一樣，之後可以直接錄影），不用物理也不用 AI。
+   · 練習＝跟 3v3 同一套物理（入門有刷、定高、一檔）；隊友自己退回，紅隊只停在旁邊不擋人。
+   · 台詞在 data/rule-lessons.js；講解員在 core/host.js（可以換人）。
+   · 樣品不寫成績、沒有登記進關卡清單，直接開這個網址就能玩。
+   ============================================================ */
+import * as THREE from 'three';
+import { Engine } from '../core/engine.js';
+import { InputManager, gpCfgRead } from '../core/input.js';
+import { YawHold } from '../core/gp-hold.js';
+import { hideKeys } from '../core/keys-overlay.js';
+import { HUD, DENSITY_LABELS } from '../core/hud.js';
+import { UI } from '../core/ui.js';
+import { buildDroneStyle } from '../core/drone-styles.js';
+import { setBoard } from '../core/soccer-arena.js';
+import { FIELD, SOCCER_SEATS, SOCCER_FEEL, SOCCER_PHYS, SoccerDrone, buildSoccerField, checkGoal, resolveCollisions, clampCamInField } from '../core/systems/soccer.js';
+import { camK } from '../core/comfort.js';
+import { sfx } from '../core/audio.js';
+import { Host } from '../core/host.js';
+import { Stage, FX, outline } from '../core/rule-show.js';
+import { Eggs } from '../core/rule-eggs.js';
+import { Students, PICK, random as randomMe, live as doll } from '../core/rule-students.js';
+import { LESSONS as TEXT } from '../data/rule-lessons.js';
+
+const F=FIELD, $=id=>document.getElementById(id);
+const engine=new Engine($('c'),{lowQuality:innerWidth<600});
+/* 清晰度（v0.4，老師：教學模式解析度有點慘）：一般螢幕（倍率 1）改用 1.5 倍算圖再縮小，細線框才不會鋸齒；
+   手機最多 2 倍。要在自動畫質（core/auto-quality.js）記下基準之前設好：它最多乘 0.7，所以卡頓時也不會低於螢幕原生解析度。 */
+engine.renderer.setPixelRatio(Math.max(1.5,Math.min(devicePixelRatio||1,2))); engine.resize();
+new ResizeObserver(()=>engine.resize()).observe($('c'));   // 手機直拿、側邊面板拉寬時畫布大小會變：重新計算，畫面才不會壓扁或變糊
+engine.camera.fov=62; engine.camera.near=0.04; engine.camera.updateProjectionMatrix();
+const input=new InputManager();
+const hud=new HUD({battery:false,wind:false,minimap:true,telemetry:true,gpbar:true});
+const ui=new UI(input), host=new Host();
+const _before=new Set(engine.scene.children);
+const goals=buildSoccerField(engine.scene);
+/* 自家球門（環、吊線、記分牌、燈）：退回半場時會擋滿追蹤鏡頭，那段先藏起來 */
+const ownGoal=engine.scene.children.filter(o=>!_before.has(o)&&Math.abs(o.position.z+FIELD.GZ)<.01&&Math.abs(o.position.x)<.01);
+const drones=SOCCER_SEATS.map((s,i)=>{ const d=new SoccerDrone(i);
+  d.mesh=buildDroneStyle('soccer-cage',{tc:s.tc,sc:s.sc,isPlayer:i===0}); d.mine=i===0; engine.scene.add(d.mesh); return d; });
+engine.scene.add(new THREE.HemisphereLight(0xffffff,0x8899bb,1.5));   // 教學畫面要亮、看得清楚
+/* 隊伍色光球＋名牌：示範時放大，遠遠就分得出是哪一隊、哪一台 */
+const TEAM=[0x3b82f6,0xef4444], NAMES=['藍隊前鋒','藍隊','藍隊','紅隊前鋒','紅隊','紅隊'];
+function tag(text,color){ const c=document.createElement('canvas'); c.width=512; c.height=144; const g=c.getContext('2d'); g.scale(2,2);
+  g.fillStyle=color; g.beginPath(); g.roundRect(4,4,248,64,18); g.fill(); g.lineWidth=5; g.strokeStyle='#fff'; g.stroke();
+  g.fillStyle='#fff'; g.font='900 38px "Noto Sans TC","Microsoft JhengHei",sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(text,128,38);
+  const m=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true})); m.material.map.colorSpace=THREE.SRGBColorSpace; m.renderOrder=20; m.scale.set(.72,.2,1); engine.scene.add(m); return m; }
+const orbs=drones.map((d,i)=>{ const o=new THREE.Mesh(new THREE.SphereGeometry(F.BR*.98,20,14),new THREE.MeshBasicMaterial({color:TEAM[d.team],transparent:true,opacity:.62,depthWrite:false})); engine.scene.add(o); return o; });
+const tags=[0,3,4,5].map(i=>({i,m:tag(['藍隊前鋒','','','紅隊前鋒','紅隊隊友','紅隊後衛'][i],i?'#c22f2f':'#1f5fc4')}));
+const baseScale=drones.map(d=>d.mesh.scale.clone());
+let player=drones[0];                       // 玩家開哪一台由各條規則決定（seat）
+const [,m1,m2]=drones, blue=drones.slice(0,3);
+const SF=0.55, FEEL=SOCCER_FEEL.slow;
+
+/* ── 半場地板亮塊：哪一邊是「要回去的半場」 ── */
+const zone=new THREE.Mesh(new THREE.PlaneGeometry(F.FW,F.HL),new THREE.MeshBasicMaterial({color:0x3b82f6,transparent:true,opacity:.5,depthWrite:false}));
+zone.renderOrder=2; zone.rotation.x=-Math.PI/2; zone.visible=false; engine.scene.add(zone);
+const wall=new THREE.Mesh(new THREE.PlaneGeometry(F.FW,F.FH),new THREE.MeshBasicMaterial({color:0xffc83d,transparent:true,opacity:.24,side:THREE.DoubleSide,depthWrite:false}));
+wall.position.set(0,F.FH/2,0); wall.visible=false; engine.scene.add(wall);
+function court(team,open){   // team：要回去的半場；open：可以再攻了
+  zone.visible=!!team; wall.visible=!!team; if(!team)return;
+  zone.position.set(0,.05,team==='A'?-F.HL/2:F.HL/2); zone.material.color.setHex(team==='A'?0x3b82f6:0xef4444);
+  wall.material.color.setHex(open?0x41c463:0xffc83d);
+}
+let flagWant=0;   // 1＝裁判舉旗（裁判是紙娃娃立牌，在 core/rule-students.js）
+
+/* ── v0.5 節目效果（core/rule-show.js）：原本的競技場、細線框球、名牌都藏起來，換亮色球場和粗框球 ── */
+const stage=new Stage(engine,F,drones), fx=new FX($('c'));
+[zone,wall,...drones.map(d=>d.mesh)].forEach(o=>stage.keep.add(o));
+/* 選單操作提示：看現在接的是哪一種手把。沒有 A、B 鍵的遙控器用左搖桿左右推住（core/gp-hold.js） */
+const std=gp=>{ const c=gpCfgRead(gp); return !(c&&(c.profileName||c.ctx)); }, anyGp=()=>input.gamepads()[0];
+function hintText(){ const g=anyGp(), home=phase==='intro'&&!$('p-rand'), back=$('b-resume')?'繼續':'回選單';
+  return !g?`<kbd>Enter</kbd> 確認　方向鍵 選擇${home?'':`　<kbd class="b">Esc</kbd> ${back}`}`:std(g)?`<kbd>A</kbd> 確認${home?'':`　<kbd class="b">B</kbd> ${back}`}<br>右搖桿或十字鍵 選擇`:`左搖桿往<b>右</b>推住 ＝ 確認${home?'':`　往<b>左</b>推住 ＝ ${back}`}<br>右搖桿 選擇（有設定「確認鍵」也可以按）`; }
+const skipText=()=>{ const g=anyGp(); return '跳過示範 '+(!g?'<kbd>Enter</kbd>':std(g)?'<kbd>A</kbd>':'（左搖桿往右推住）'); };
+{ const show=ui.showModal.bind(ui); ui.showModal=o=>{ const m=show(o), b=m&&m.querySelector('.nd-modal:not(.nd-panel)'); if(b){ const p=document.createElement('p'); p.className='gphint'; p.innerHTML=hintText(); b.appendChild(p); } return m; }; }
+setInterval(()=>{ const h=document.querySelector('.gphint'), k=$('skip'), a=hintText(), b=skipText(); if(h&&h.dataset.t!==a){ h.dataset.t=a; h.innerHTML=a; } if(k.dataset.t!==b){ k.dataset.t=b; k.innerHTML=b; } },400);
+const holdSkip=new YawHold();
+hud._keysShown=true;                            // 按鍵圖（core/hud.js）：看示範時不要跳，等「換我飛」才出現（每條規則第一次飛）
+const eggs=new Eggs(stage,engine.renderer);   // 彩蛋：小零、阿Z 站在背景
+const kids=new Students(stage);          // 中正學生紙娃娃：場邊立牌＋「我的角色」
+/* 對話框裡放「我的角色」：pose 動作、eye 表情、word 牌子上的字 */
+const DOLL='<div id="doll"></div>', putDoll=q=>{ const e=$('doll'); if(e)return doll(e,{...kids.me,...q}); };
+const ttl=t=>{ const e=document.querySelector('#nd-host .say'); if(t)e.dataset.ttl=t; else e.removeAttribute('data-ttl'); };
+const LABEL=['藍隊前鋒','藍隊隊友','藍隊後衛','紅隊前鋒','紅隊隊友','紅隊後衛'];
+
+/* ── 共用小工具 ── */
+let callT=0;
+function call(text,cls='',sec=1.8){ const e=$('call'); e.style.display='block'; fx.big(e,text,cls); callT=sec; }
+const place=(d,x,y,z,yaw)=>{ d.reset(); d.pos.set(x,y,z); d.vel.set(0,0,0); d.prevZ=z; d._xp=null; d.holdY=null; if(yaw!=null)d.yaw=yaw; };
+/* 隊友／紅隊：飛到指定點並停住（同一套積分，會跟玩家輕輕碰開） */
+function goTo(d,x,y,z,dt,max){
+  const k=-Math.log(SOCCER_PHYS.DRAG_PER_SEC), v=new THREE.Vector3(x-d.pos.x,y-d.pos.y,z-d.pos.z).multiplyScalar(2.2).clampLength(0,max);
+  const wx=k*v.x+6*(v.x-d.vel.x), wz=k*v.z+6*(v.z-d.vel.z), s=Math.sin(d.yaw), c=Math.cos(d.yaw);
+  d.integrate(dt,wx*c-wz*s,SOCCER_PHYS.HOVER+k*v.y+6*(v.y-d.vel.y),wx*s+wz*c,0);
+}
+
+/* ── 目標圈（請學生飛到那裡） ── */
+const spot=new THREE.Group(); spot.visible=false; engine.scene.add(spot);
+spot.add(new THREE.Mesh(new THREE.SphereGeometry(.3,24,16),new THREE.MeshBasicMaterial({color:0x41c463,transparent:true,opacity:.22,depthWrite:false})),
+  new THREE.Mesh(new THREE.TorusGeometry(.3,.026,12,48),new THREE.MeshBasicMaterial({color:0x1fae52})));
+outline(spot.children[1],.012); spot.children[0].material.opacity=.38;
+const box=new THREE.Group(); box.visible=false; engine.scene.add(box);   // 守門位置：球門前面的亮框
+const GB={x:.5,y0:F.GY-.45,y1:Math.min(F.FH,F.GY+.45),z0:-F.GZ+.27,z1:-F.GZ+1.1};
+{ const g=new THREE.BoxGeometry(GB.x*2,GB.y1-GB.y0,GB.z1-GB.z0), m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x41c463,transparent:true,opacity:.2,depthWrite:false,side:THREE.DoubleSide}));
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g),new THREE.LineBasicMaterial({color:0x0f7a36}))); m.position.set(0,(GB.y0+GB.y1)/2,(GB.z0+GB.z1)/2); box.add(m); }
+const inBox=p=>Math.abs(p.x)<GB.x&&p.y>GB.y0&&p.y<GB.y1&&p.z>GB.z0&&p.z<GB.z1;
+function mark(pos,guard=false){ spot.visible=!!pos; if(pos)spot.position.set(...pos); box.visible=guard; }
+[spot,box].forEach(o=>stage.keep.add(o));
+const teamBar=html=>{ const e=$('team'); e.style.display=html?'flex':'none'; if(html)e.innerHTML=html; };
+const ringR=d=>Math.hypot(d.pos.x,d.pos.y-F.GY);
+
+/* ── 共用狀態 ── */
+let phase='intro', step='score', flyT=0, tries=0, camMode='tpv', missT=0, n=0;   // n：這一條做對了幾次
+let attackT=0, back=[false,false,false], retT=0, late=false;                      // 「得分後先回半場」用
+const done=new Set(), ORDER=['start','striker','whole','return','keep'];
+const G=F.GY, Z=F.GZ, GND=F.BR;
+const still=(x,y,z,end=16)=>[[0,x,y,z],[end,x,y,z]];
+const goalCall=(t,b)=>{ stage.cheer=2.6; call(t,'goal',1.4); sfx.play('finish'); setBoard(b); };
+const penalty=t=>{ call(t,'',2.6); sfx.play('fail'); flagWant=1; };
+const hideCall=()=>{ $('call').style.display='none'; flagWant=0; fx.focus(null); };
+const right=()=>fx.wipe('再看一次','正確做法','good');           // 轉場：蓋住示範中間換場景的那一下
+const W={p:[-4.5,2.5,0],l:[0,1.35,0]};                              // 全場鏡頭；f＝跟著哪一台拍；cut＝直接切過去
+
+/* ============================================================
+   五條規則。path＝示範時間表 {第幾台:[[秒,x,y,z],…]}；steps＝[秒,做什麼]；end＝示範結束；
+   start(again)＝開始飛；tick(dt,p)＝每一幀；close＝示範鏡頭拉近看球門。
+   ============================================================ */
+const RULES={
+/* 1 ── 等起飛信號 */
+start:{ seat:0, tagsDemo:[3], end:14.6, slow:[3.7,4.6,.45],
+  shots:[[0,W],[1.9,{p:[-2.7,.95,.75],l:[0,.5,1]}],[7.55,{p:[-3.9,1.7,0],l:[0,.75,0],cut:1}]],
+  path:{ 3:[[0,0,.19,1.18],[3.6,0,.19,1.18],[4.5,0,1.3,1.1],[7.5,0,1.3,1.1],[7.6,0,.19,1.18],[10.4,0,.19,1.18],[11.8,0,1.5,1],[14.6,0,1.5,.8]],
+    ...Object.fromEntries([[0,0,-1.18],[1,-.6,-1.1],[2,.6,-1.1],[4,-.6,1.1],[5,.6,1.1]].map(([i,x,z],k)=>[i,[[0,x,.19,z],[10.4,x,.19,z],[11.9,x,1.2+k*.14,z],[14.6,x,1.2+k*.14,z]]])) },
+  steps:L=>[[0,()=>host.say('hello',L.intro)],[2.2,()=>{ host.say('explain',L.demo.ready); call('預備……','wait',1.6); }],[4.2,()=>{ host.say('sign',L.demo.foul,L.sign); penalty('🚩 搶飛！藍隊罰點球'); fx.focus(drones[3],'太早離地'); }],[7.05,right],
+    [7.6,()=>{ hideCall(); host.say('explain',L.demo.right); }],[8.8,()=>call('預備……','wait',1.5)],[10.4,()=>{ call('起飛！','good',1.6); sfx.play('go'); }],[12,()=>host.say('sign',L.demo.ok,'聽到信號\n再起飛')]],
+  start(){ this.round(); },
+  round(){ drones.forEach((d,i)=>{ const q=SOCCER_SEATS[i].team?1:-1, x=[0,-.6,.6][i%3]; place(d,x,GND,q*(i%3?1.1:1.18),q>0?Math.PI:0); });
+    step='ready'; this.free=false; this.t=n?2.4+Math.random()*2.2:3; this.shown=''; host.say('explain',L.fly[n?'ready2':'ready']); hud.setProgress(`第 ${n+1} 次／共 2 次`); updateCam(true); },
+  tick(dt,p){
+    if(step==='ready'){
+      if(!this.free){ player.step(dt,{...p,throttle:0,pitch:0,roll:0,yaw:0},SF,false,FEEL);      // 上一次起飛的手還沒放開油門：先等放開，不算搶飛
+        if(p.throttle>.08){ teamBar('<span class="no">先放開油門</span>'); return; } this.free=true; }
+      this.t-=dt; const t=n?'預備……':String(Math.ceil(this.t)); if(t!==this.shown){ this.shown=t; call(t,'wait',9); sfx.play('beep'); }
+      teamBar('<span class="no">✋ 等信號</span>');
+      player.step(dt,{...p,pitch:0,roll:0,yaw:0},SF,false,FEEL);      // 倒數時只看有沒有離地，推前後左右不算
+      if(player.pos.y>GND+.05)return bad('early');
+      if(this.t<=0){ step='up'; flyT=0; call('起飛！','good',1.2); sfx.play('go'); host.say('cheer',L.fly.go); teamBar('<span class="ok">🟢 可以起飛</span>'); }
+      return;
+    }
+    player.step(dt,p,SF,false,FEEL);
+    drones.forEach((d,i)=>{ if(d!==player)goTo(d,d.pos.x,1.1+i*.12,d.pos.z,dt,.9); });
+    resolveCollisions(drones);
+    if(flyT>5&&missT<=0){ missT=6; host.say('explain',L.fly.slow); } missT-=dt;
+    if(player.pos.y>1){ if(++n>=2)pass(); else { step='rest'; this.round(); } }
+  } },
+
+/* 2 ── 只有前鋒能得分（玩家是藍隊隊友，不是前鋒） */
+striker:{ seat:1, tagsDemo:[3,4], tagsFly:[0], end:14.4, slow:[2.2,3.1,.5],
+  shots:[[0,W],[1,{f:4,p:[-2.3,.3,.9]}],[5.6,W],[7.65,{...W,cut:1}],[8.7,{f:3,p:[-2.3,.3,.9]}],[12,W]],
+  path:{ 4:[[0,0,1.6,-.1],[1.4,0,G,-1.1],[2.6,0,G,-Z],[3.4,0,G-.1,-Z-.5],[7.6,0,G-.1,-Z-.5],[7.7,-.8,1.3,-.6],[14.4,-.8,1.3,-.6]],
+    3:[[0,.7,1.5,.5],[7.6,.7,1.5,.5],[9.2,0,G,-.9],[10.6,0,G,-Z],[11.4,0,G-.1,-Z-.5],[14.4,0,G-.1,-Z-.5]], 5:still(.9,1,1.3), 0:still(.8,.8,-1.4),1:still(-1,1.7,-2.5),2:still(.6,.7,-2.4) },
+  steps:L=>[[0,()=>host.say('hello',L.intro)],[2.7,()=>{ host.say('sign',L.demo.no,L.sign); call('❌ 不算分','',2.6); sfx.play('fail'); fx.focus(drones[4],'不是前鋒'); }],[7.15,right],[5.6,()=>{ hideCall(); host.say('explain',L.demo.why); }],
+    [7.8,()=>host.say('explain',L.demo.right)],[10.7,()=>{ goalCall('紅隊得分！',{a:0,b:1}); host.say('sign',L.demo.ok,'前鋒穿過\n得 1 分'); }]],
+  start(){ place(m1,-.15,1.7,-.5,0); place(drones[0],.75,1.8,.2,0); place(m2,.9,.9,-1.6,0); place(drones[5],.42,G,Z-.5,Math.PI); place(drones[3],-1.1,.7,-1,Math.PI); place(drones[4],1.1,.6,1.4,Math.PI);
+    step='help'; this.t=0; mark([-.85,2.2,1.1]); host.say('explain',L.fly.help); hud.setProgress('① 飛到綠色圈圈'); teamBar('<span>你是<b>隊友</b>，不是前鋒</span>'); },
+  tick(dt,p){
+    player.step(dt,p,SF,false,FEEL);
+    const s=drones[0], g=step==='watch';
+    if(g){ this.t+=dt; goTo(drones[5],-.5,2.3,Z-.75,dt,.9); const al=Math.hypot(s.pos.x,s.pos.y-G)<.05&&s.pos.z<Z+1; if(this.t<1.2)goTo(s,.3,G,.4,dt,1); else if(!this.al){ goTo(s,0,G,.8,dt,.9); if(al)this.al=true; } else goTo(s,0,G,Z+.6,dt,.9); }
+    else { goTo(s,.75,1.8,.2,dt,1); goTo(drones[5],.42,G,Z-.5,dt,.8); }
+    goTo(m2,.9,.9,-1.6,dt,1); goTo(drones[3],-1.1,.7,-1,dt,1); goTo(drones[4],1.1,.6,1.4,dt,1);
+    const pz=player.pos.z;
+    if(player.prevZ<Z&&pz>=Z&&ringR(player)<F.GI)return bad('self');           // 先判定再推開
+    if(g&&checkGoal(s)){ goalCall('⚽ 前鋒得分！',{a:1,b:0}); return pass(); }
+    if(!g){ if(player.pos.distanceTo(spot.position)<.32)this.t+=dt; else this.t=0;
+      if(this.t>.4){ step='watch'; this.t=0; this.al=false; mark(null); sfx.play('go'); host.say('cheer',L.fly.watch); hud.setProgress('② 看前鋒得分'); } }
+    else if(this.t>14){ this.t=0; this.al=false; place(s,.75,1.8,.2,0); }      // 萬一被擋住：前鋒重來一次
+    resolveCollisions(drones);
+  } },
+
+/* 3 ── 整顆球穿過才算 */
+whole:{ seat:0, tagsDemo:[3], end:13.4, close:true, slow:[2.2,3.4,.6],
+  shots:[[0,{p:[-1.55,2.72,-1.2],l:[0,2.42,-1.8],cut:1}],[11,{p:[-2.6,2.7,-1.1],l:[0,2.3,-1.9]}]],
+  path:{ 3:[[0,0,G-.35,-.7],[1.4,0,G,-1.4],[2.8,0,G,-Z],[3.9,0,G,-Z],[5.2,0,G,-1.35],[8,0,G,-1.35],[10,0,G,-Z],[10.9,0,G,-Z-.42],[13.4,0,G,-Z-.42]],
+    0:still(1,.8,1.4),1:still(-1,.7,1.6),2:still(.6,.7,1.5),4:still(-.6,1,1.8),5:still(.9,1.1,1.9) },
+  steps:L=>[[0,()=>host.say('hello',L.intro)],[2.8,()=>host.say('explain',L.demo.half)],[4.8,()=>{ host.say('sign',L.demo.no,L.sign); call('❌ 不算分','',2.6); sfx.play('fail'); fx.focus(drones[3],'退出來了'); }],[7.5,right],
+    [8,()=>{ hideCall(); host.say('explain',L.demo.right); }],[10.8,()=>{ goalCall('紅隊得分！',{a:0,b:1}); host.say('sign',L.demo.ok,'整顆穿過\n得 1 分'); }]],
+  start(){ this.round(); },
+  round(){ const sx=n?1:-1; place(player,.55*sx,G-.55,.3,0); [[1,-1.1,1,-1],[2,1.1,1,-1.2],[3,-1.15,.7,2.6],[4,1.15,.7,2.6],[5,1.15,1.6,2.6]].forEach(([i,x,y,z])=>place(drones[i],x,y,z,i>2?Math.PI:0));
+    step='go'; this.max=0; this.rear=false; host.say('explain',L.fly[n?'again':'go']); hud.setProgress(`第 ${n+1} 顆／共 2 顆`); updateCam(true); },
+  tick(dt,p){
+    player.step(dt,p,SF,false,FEEL); [1,2,3,4,5].forEach(i=>{ const d=drones[i]; d.vel.set(0,0,0); });
+    const e=F.GT*10/15+F.BR, z=player.pos.z, r=ringR(player), f=Math.max(0,Math.min(1,(z-(Z-e))/(2*e)));   // f：整顆球穿過環的比例
+    const inside=r<F.GI&&f>0&&f<1;
+    if(inside&&!this.rear&&this.max===0&&player.prevZ>Z)this.rear=true;                                      // 從球門後面鑽進來
+    if(inside&&!this.rear)this.max=Math.max(this.max,f);
+    teamBar(`<span>穿過球門 <i><b style="width:${Math.round((inside?f:this.max>=.5&&f===1?1:0)*100)}%"></b></i></span>`);
+    if(this.max>.4&&f>=1&&r<F.GI+.12){ n++; setBoard({a:n,b:0}); call('⚽ 得分！整顆穿過','goal',1.4); sfx.play('finish'); if(n>=2)pass(); else this.round(); return; }
+    if(this.max>.3&&f<=0)return bad('half'); if(this.max>0&&f<=0)this.max=0;
+    if(this.rear&&f<=0)return bad('rear'); if(this.rear&&f>=1)this.rear=false;
+    missT-=dt; if(player.prevZ<Z&&z>=Z&&r>=F.GI&&missT<=0){ missT=4; host.say('explain',L.fly.miss); hud.toast('從球門旁邊過去了：按 R 重新對準','warn'); }
+  } },
+
+/* 4 ── 得分後先回半場（v0.1 樣品，老師 12-30 試過說可以，節奏不要改） */
+return:{ seat:0, tagsDemo:[3,4,5], end:15, slow:[4.7,5.6,.5],
+  shots:[[0,W],[1,{p:[-2.7,2.8,-1.1],l:[0,2.25,-1.8]}],[3.2,{p:[-3.1,2.7,-.7],l:[.2,1.95,-1.35]}],[8.55,{p:[-4.7,3.3,0],l:[0,1.25,0],cut:1}]],
+  path:{
+    3:[[0,0,1.5,-.2],[1.1,0,G,-1.1],[2.1,0,G,-Z],[2.7,0,G-.1,-Z-.5],[3.3,.75,1.9,-Z-.3],[4.1,.7,1.7,-1.1],[4.7,.1,G-.1,-.75],[5.6,0,G,-1.5],[8.5,0,G,-1.5],
+       [8.6,.75,1.9,-Z-.3],[9.2,.75,1.8,-Z],[11.2,.2,1.5,.7],[12.4,0,1.5,.9],[13.4,0,1.6,.8],[15,0,G,-.9]],
+    4:[[0,-.8,1.3,.1],[2.1,-.8,1.4,-.9],[3.2,-.8,1.4,-.9],[5.6,-.8,1.3,.4],[8.5,-.8,1.3,.4],[8.6,-.8,1.4,-1],[9.4,-.8,1.4,-1],[11.4,-.8,1.3,.8],[13.4,-.8,1.3,.8],[15,-.8,1.4,-.4]],
+    5:[[0,.9,1.1,.9],[2.1,.9,1.1,-.4],[3.2,.9,1.1,-.4],[5.6,.9,1.1,.9],[8.5,.9,1.1,.9],[8.6,.9,1.1,-.5],[10,.9,1.1,-.5],[12.3,.9,1.1,1],[15,.9,1.1,1]],
+    0:still(.6,.9,-1.4),1:still(-1,1.9,-2.5),2:still(-.5,.7,-2.4) },
+  steps:L=>[[0,()=>host.say('hello',L.intro)],[2.1,()=>{ host.say('explain',L.demo.score); goalCall('紅隊得分！',{a:0,b:1}); court('B'); }],[3.2,()=>host.say('explain',L.demo.greedy)],
+    [5.6,()=>{ host.say('sign',L.demo.foul,L.sign); penalty('🚩 犯規！藍隊罰點球'); fx.focus(drones[3],'還沒回半場'); }],[8.05,right],[8.6,()=>{ hideCall(); host.say('explain',L.demo.right); }],
+    [12.4,()=>{ host.say('sign',L.demo.ok,'可以再攻'); court('B',true); call('✅ 全隊回到半場','good',2); sfx.play('go'); }]],
+  start(again){ attackT=0; back=[false,false,false]; retT=0; late=false;
+    place(player,0,G,again?Z+.5:Z-1.5,0); place(m1,-.95,1.5,.9,0); place(m2,.95,1.2,1.5,0);
+    place(drones[3],-1.15,.7,2.6,Math.PI); place(drones[4],1.15,.7,2.6,Math.PI); place(drones[5],1.15,2.2,2.6,Math.PI);
+    if(again)scored(); else setStep('score'); },
+  tick:runReturn },
+
+/* 5 ── 後衛不能躲進自家球門（玩家是藍隊後衛） */
+keep:{ seat:2, tagsDemo:[5,0], tagsFly:[3], end:14.4,
+  shots:[[0,W],[1.2,{p:[-2.5,2.75,1.1],l:[0,2.35,1.75]}],[7.65,{...W,cut:1}],[9,{p:[-2.8,2.75,.6],l:[0,2.3,1.15]}]],
+  path:{ 5:[[0,.5,1.8,1.1],[1.6,0,G,Z-.5],[2.6,0,G,Z],[7.6,0,G,Z],[7.7,.5,2,1.1],[9,0,G,Z-.62],[14.4,0,G,Z-.62]],
+    0:[[0,0,1.6,-.6],[2.4,0,G-.1,.5],[4.2,0,G-.1,.9],[7.6,0,G-.1,.9],[7.7,0,1.7,-.6],[10,0,G,.3],[11,0,G,Z-1.0],[11.7,-.35,G-.3,.4],[14.4,-.6,1.7,-.3]],
+    1:still(-.9,1.2,-1),2:still(.9,.9,-1.8),3:still(-.8,1,-.2),4:still(.9,.8,.5) },
+  steps:L=>[[0,()=>host.say('hello',L.intro)],[2.6,()=>host.say('explain',L.demo.hide)],[4.4,()=>{ host.say('sign',L.demo.foul,L.sign); penalty('🚩 犯規！藍隊罰點球'); fx.focus(drones[5],'停在球門裡'); }],[7.15,right],
+    [7.7,()=>{ hideCall(); host.say('explain',L.demo.right); }],[11.1,()=>{ host.say('sign',L.demo.ok,'擋在\n球門前面'); call('✅ 擋下來了','good',2); sfx.play('go'); }]],
+  dbg:()=>({in:inBox(player.pos),red:drones[3].pos.toArray().map(v=>+v.toFixed(2))}),
+  start(){ place(player,0,G-.1,-1.25,0); place(drones[0],-1,1,.6,0); place(m1,1.1,.8,-.4,0); place(drones[3],.6,1.8,.9,Math.PI); place(drones[4],-1.1,.7,1.5,Math.PI); place(drones[5],1.1,.7,1.8,Math.PI);
+    step='wait'; this.t=0; this.stay=0; mark(null,true); host.say('explain',L.fly.guard); },
+  tick(dt,p){
+    this.t+=dt; player.step(dt,p,SF,false,FEEL);
+    const s=drones[3], ok=inBox(player.pos), px=player.pos.x;
+    if(step==='wait'){ goTo(s,n%2?-.6:.6,1.8,.9,dt,1.1); if(this.t>(n||this.met?1.6:3)){ step='line'; this.t=0; hud.toast('紅隊前鋒來了！','warn'); } }
+    else if(step==='line'){ goTo(s,0,G,.1,dt,1.1); if(this.t>1.4){ step='rush'; this.t=0; } }
+    else if(step==='rush'){
+      const stop=player.pos.z+.36; if(ok&&s.pos.z>stop-.05)goTo(s,px*.6,G,stop,dt,.9); else goTo(s,0,G,-Z-.6,dt,.9);
+      if(ok&&s.pos.z<stop+.14){ this.met=true; call('🛡 擋下來！','good',1.2); sfx.play('go'); if(++n>=3)return pass(); step='wait'; this.t=0; host.say('cheer',L.fly.blocked); }
+      else if(checkGoal(s)){ call('被進球了','',1.6); sfx.play('fail'); host.say('explain',L.fly.lost); this.met=true; step='wait'; this.t=0; place(s,.6,1.8,.9,Math.PI); }
+      else if(this.t>9){ step='wait'; this.t=0; }
+    }
+    [[0,-1,1,.6],[1,1.1,.8,-.4],[4,-1.1,.7,1.5],[5,1.1,.7,1.8]].forEach(([i,x,y,z])=>goTo(drones[i],x,y,z,dt,1));
+    /* 非前鋒在自家球門環裡：停留超過 0.35 秒，或球心穿過環＝犯規（FAI B.8.4）；只擦到邊不算 */
+    const r=ringR(player), dz=Math.abs(player.pos.z+Z);
+    this.stay=r<F.GI&&dz<.13?this.stay+dt:0;
+    if(this.stay>.35)return bad('stay');
+    if(r<F.GI&&(player.prevZ+Z)*(player.pos.z+Z)<0)return bad('cross');
+    resolveCollisions(drones);
+    teamBar(`${ok?'<span class="ok">✓ 位置正確</span>':'<span class="no">回到綠色框裡</span>'}<span>擋下 ${n}／3</span>`);
+  } },
+};
+for(const id of ORDER)RULES[id].id=id;
+let cur=RULES.return, L=TEXT.return;
+/* 玩家開哪一台，那一台就是「我的球機」（首頁設定的那顆），其他照 newdrone 原本的配法 */
+function myBall(seat){ drones.forEach((d,i)=>{ const mine=i===seat; if(d.mine===mine)return; d.mine=mine; const s=SOCCER_SEATS[i]; stage.keep.delete(d.mesh); engine.scene.remove(d.mesh);
+  d.mesh=buildDroneStyle('soccer-cage',{tc:s.tc,sc:s.sc,isPlayer:mine}); engine.scene.add(d.mesh); stage.keep.add(d.mesh); baseScale[i]=d.mesh.scale.clone(); }); }
+function pick(id){ cur=RULES[id]; myBall(cur.seat); L=TEXT[id]; tries=0; n=0; hud.setLevelName('規則小學堂'); }
+
+/* ── ① 看 ── */
+function along(p,t){ let i=0; while(i<p.length-2&&t>=p[i+1][0])i++; const a=p[i],b=p[i+1],u=Math.max(0,Math.min(1,(t-a[0])/(b[0]-a[0]))),e=u*u*(3-2*u); return [1,2,3].map(k=>a[k]+(b[k]-a[k])*e); }
+let shotI=-1, demoT=0, demoI=0, demoSteps=[];
+function startDemo(){ hideKeys(); hud._keysShown=true; holdSkip.reset();
+  ui.closeModal(); phase='demo'; demoT=-.95; shotI=-1; $('rule').textContent='規則 '+(ORDER.indexOf(cur.id)+1); $('rule').classList.add('on'); ttl(`規則 ${ORDER.indexOf(cur.id)+1}　${L.title}`); host.say('hello',L.intro); fx.wipe('規則 '+(ORDER.indexOf(cur.id)+1),L.title,'',1.5); demoI=0; demoSteps=cur.steps(L).sort((a,b)=>a[0]-b[0]); fx.focus(null); callT=0; player=drones[cur.seat]; engine.simStarted=true; engine.paused=false;
+  document.body.classList.add('demo'); $('skip').style.display='block'; teamBar(''); $('call').style.display='none'; mark(null);
+  host.layout(false); flagWant=0; court(null); setBoard({a:0,b:0}); hud.setMission('👀 看示範：'+L.title); hud.setProgress('');
+}
+function runDemo(dt){
+  { const z=cur.slow; demoT+=dt*(z&&demoT>z[0]&&demoT<z[1]?z[2]:1); }          // 關鍵那一下放慢
+  const t=demoT;
+  if(cur.close){ const e=F.GT*10/15+F.BR, q=-drones[3].pos.z, f=Math.max(0,Math.min(1,(q-(Z-e))/(2*e))); teamBar(`<span>穿過球門 <i><b style="width:${Math.round(f*100)}%"></b></i></span>`); }
+  for(const i in cur.path){ const d=drones[i], [x,y,z]=along(cur.path[i],t), dx=(x-d.pos.x)/Math.max(dt,1e-3), dz=(z-d.pos.z)/Math.max(dt,1e-3), far=Math.hypot(dx,dz)>8;   // 示範中間換場景時不要傾斜
+    d.vel.set(far?0:dx,0,far?0:dz); d.pos.set(x,y,z); d.yaw=d.team===0?0:Math.PI; }
+  while(demoI<demoSteps.length&&t>=demoSteps[demoI][0])demoSteps[demoI++][1]();
+  if(t>=cur.end)askFly();
+}
+function askFly(){
+  phase='ask'; engine.simStarted=false; $('skip').style.display='none'; court(null); hideCall(); teamBar(''); ttl('');
+  host.say('hello',L.you);
+  ui.showModal({title:'🎮 換你試試看',html:DOLL+L.todo.map((t,i)=>`<p>${i+1}. ${t}</p>`).join(''),
+    buttons:[{id:'b-play',label:'換我飛',onClick:()=>startFly(false)},{id:'b-demo',label:'👀 再看一次示範',onClick:startDemo},{id:'b-menu',label:'📋 選規則',onClick:showIntro}]});
+  putDoll({pose:'rc',eye:'happy'}); ui.gpSetFocus(['b-play','b-demo','b-menu'],0);
+}
+
+/* ── ② 飛 ── */
+function startFly(again){
+  $('rule').classList.remove('on'); ttl(''); fx.focus(null);
+  ui.closeModal(); phase='fly'; engine.simStarted=true; engine.paused=false; document.body.classList.remove('demo'); $('skip').style.display='none'; hideCall();
+  host.layout(true); tries++; hud._keysShown=tries>1; n=0; missT=0; flyT=0; court(null); mark(null); teamBar(''); hud.setProgress('');
+  setBoard({a:0,b:0}); player=drones[cur.seat]; player.gear=1; hud.setMission('⚽ '+L.title); cur.start(again); updateCam(true);
+}
+/* 「得分後先回半場」的流程 */
+function setStep(s){ step=s; flyT=0; attackT=0;
+  court(s==='score'?null:'A',s==='go'); $('team').style.display=s==='score'?'none':'flex';
+  host.say(s==='score'?'explain':'sign',L.fly[s],{back:'回藍色半場',wait:'等隊友',go:'可以再攻'}[s]);
+  hud.setProgress({score:'① 先得一分',back:'② 回藍色半場',wait:'② 等隊友回來',go:'③ 再進攻'}[s]); }
+function scored(){ goalCall('⚽ 得分！',{a:1,b:0}); blue.forEach(d=>d.mustReturn=true); setStep('back'); }
+function runReturn(dt,p){
+  missT=Math.max(0,missT-dt);
+  player.step(dt,p,SF,false,FEEL);
+  // 隊友：得分後才退回；第二台等你回來了才慢慢退，讓學生練習「等」
+  const t=step==='score'?-1:retT;
+  if(step!=='score')retT+=dt; else retT=0;
+  goTo(m1,-.95,1.5,t>.6?-.8:.9,dt,1.0); if(back[0]||t>9)late=true; goTo(m2,.95,1.2,late&&step!=='score'?-.8:1.5,dt,.65);
+  goTo(drones[3],-1.15,.7,2.6,dt,1); goTo(drones[4],1.15,.7,2.6,dt,1); goTo(drones[5],1.15,2.2,2.6,dt,1);
+  const planeCross=player.prevZ<Z&&player.pos.z>=Z, own=player.team;
+  if(step==='score'){
+    const real=player.mustReturn; player.mustReturn=false;
+    if(checkGoal(player))scored();
+    else { player.mustReturn=real; if(planeCross&&missT<=0){ missT=4; host.say('explain',L.fly.miss); hud.toast('沒有穿過環：按 R 可以重新對準','warn'); } }
+    resolveCollisions(drones); return;
+  }
+  resolveCollisions(drones);
+  blue.forEach((d,i)=>{ back[i]=d.pos.z<-F.BR; });          // 整顆球都過中線才算回來
+  const all=back.every(Boolean);
+  if(step==='back'||step==='wait'){
+    if(all){ blue.forEach(d=>d.mustReturn=false); sfx.play('go'); call('✅ 全隊回來了，可以再攻！','good',1.8); setStep('go'); return; }
+    if(back[0]&&step==='back')setStep('wait'); else if(!back[0]&&step==='wait'&&player.pos.z>.25)step='back2';
+  }
+  if(step==='back2'&&back[0])setStep('wait');
+  /* 判罰：還沒全隊到齊，就在對方半場持續往球門飛（跟 soccer-real 同一個判法：每秒前進 0.35 m 以上，累積滿 0.8 秒）；
+     剛得分時人在球門後面，往前滑不算進攻。 */
+  if(step!=='go'){
+    const fwd=(player.pos.z-player.prevZ)/Math.max(dt,1e-4), front=player.pos.z>.05&&player.pos.z<Z-.05;
+    attackT=front&&fwd>.35?attackT+dt:Math.max(0,attackT-dt);
+    if(attackT>.8||(planeCross&&retT>1.2&&Math.hypot(player.pos.x,player.pos.y-G)<F.GI))bad(step==='back2'?'mates':'self');
+  }else if(player.pos.z>.35)pass();
+}
+
+/* ── ③ 判 ──（L.bad[原因]＝{call 大字, title 標題, text 為什麼}；penalty＝false 表示只是不算分，不罰） */
+function bad(why){ hideKeys();
+  const B=L.bad[why], pen=B.penalty!==false;
+  phase='foul'; engine.simStarted=false; flagWant=pen?1:0; sfx.play('fail'); call(B.call,'',2.2); teamBar(''); fx.focus(player,B.title.replace(/^\S+\s/,''));
+  host.layout(false); host.say(pen?'foul':'explain',B.text);
+  setTimeout(()=>{ if(phase!=='foul')return; host.say('sign','沒關係，再試一次就會了！',L.sign); $('call').style.display='none'; fx.focus(null);
+    ui.showModal({title:B.title,html:DOLL+`<p style="font-size:19px"><b>${B.text}</b></p><p>${L.rule}</p>`,
+      buttons:[{id:'b-try',label:cur.id==='return'?'🔁 從得分後再試一次':'🔁 再試一次',onClick:()=>startFly(true)},{id:'b-demo',label:'👀 再看一次示範',onClick:startDemo},{id:'b-menu',label:'📋 選規則',onClick:showIntro}]});
+    putDoll({pose:'stand',eye:'wow'}); ui.gpSetFocus(['b-try','b-demo','b-menu'],0); },1900);
+}
+function pass(){ hideKeys();
+  phase='pass'; engine.simStarted=false; fx.confetti(); stage.cheer=4; sfx.play('finish'); court(null); mark(null); teamBar(''); done.add(cur.id); const all=done.size===ORDER.length, k=ORDER.findIndex(id=>!done.has(id)), next=ORDER.find((id,i)=>i>ORDER.indexOf(cur.id)&&!done.has(id))||ORDER[k];
+  host.layout(false); host.say('cheer',all?'五條規則都學會了，可以上場比賽了！':L.pass);
+  ui.showModal({title:all?'🏆 五條規則全部過關！':'🎉 過關！',html:(all?'<div class="duo"><div id="doll"></div><canvas id="egg" style="width:auto;height:min(150px,29vw)"></canvas></div>':DOLL)+`<p style="font-size:19px">你會了：<b>${L.title}</b></p><p>${tries===1?'一次就過，厲害！':`試了 ${tries} 次，成功了！`}　已完成 ${done.size}／${ORDER.length} 條</p><p style="font-size:13px;opacity:.8">${L.source}</p>`,
+    buttons:[...(all?[{id:'b-real',label:'⚽ 去踢擬真賽規版',onClick:()=>location.href='soccer-real.html'}]:[{id:'b-next',label:'下一條：'+TEXT[next].title,onClick:()=>{ pick(next); startDemo(); }}]),
+      {id:'b-more',label:'🔁 再飛一次',onClick:()=>{ tries=0; startFly(false); }},{id:'b-menu',label:'📋 選規則',onClick:showIntro}]});
+  if(all&&!eggs.duo($('egg'))){ $('egg').remove(); }
+  putDoll(all?{pose:'sign',word:'全部 過關',col:'O',eye:'laugh'}:{pose:['thumb','ok','heart'][done.size%3],eye:['laugh','wink','star'][done.size%3]}); ui.gpSetFocus([all?'b-real':'b-next','b-more','b-menu'],0);
+}
+
+/* ── 開始／暫停 ── */
+function showIntro(){ hideKeys();
+  phase='intro'; $('rule').classList.remove('on'); ttl(''); fx.focus(null); engine.simStarted=false; engine.paused=false; $('call').style.display='none'; $('team').style.display='none'; mark(null); court(null); flagWant=0;
+  host.layout(false); host.say('hello',done.size===ORDER.length?'五條規則你都會了！':'嗨，我是小正！今天想學哪一條規則？');
+  document.body.classList.add('demo');
+  ui.showModal({title:'🏫 規則小學堂',html:`<p style="text-align:center;font-size:16px">每一條都是先看示範，再換你飛。第一次玩，請從第 1 條開始。</p>
+    <p style="font-size:14px;opacity:.85">鍵盤：<b>↑ ↓ ← →</b> 前後左右、<b>W S</b> 上下、<b>A D</b> 轉向。放開就會停在原本的高度。手把和觸控也可以。</p>`,
+    buttons:[...ORDER.map((id,i)=>({id:'l-'+id,label:`${done.has(id)?'✅':i+1+'.'} ${TEXT[id].title}`,onClick:()=>{ sfx.play('click'); pick(id); startDemo(); }})),
+      {id:'b-me',label:'🧑‍🎓 我的角色與球機',onClick:showMe},
+      {id:'b-back',label:'回首頁',onClick:()=>location.href='../index.html#ch-soccer'}]});
+  ui.gpSetFocus([...ORDER.map(id=>'l-'+id),'b-me','b-back'],Math.max(0,ORDER.findIndex(id=>!done.has(id))));
+}
+/* 我的角色：按一下換下一個 */
+function showMe(){
+  let q={...kids.me}, d; const name=k=>`${PICK[k][0]}：${PICK[k][1][q[k]]}`, K=Object.keys(PICK);
+  host.say('hello','選一個像你的角色。旁邊是你的球機，到首頁「我的球機」可以換。');
+  const redraw=()=>{ d.set({...q,pose:'rc',eye:'happy'}); K.forEach(k=>$('p-'+k).textContent=name(k)); };
+  ui.showModal({align:'top',title:'🧑‍🎓 我的角色與球機',html:'<div class="duo"><div id="doll" class="big"></div><canvas id="ball"></canvas></div>',buttons:[...K.map(k=>({id:'p-'+k,label:name(k),onClick:()=>{ const a=Object.keys(PICK[k][1]); q[k]=a[(a.indexOf(q[k])+1)%a.length]; sfx.play('click'); redraw(); }})),
+    {id:'p-rand',label:'🎲 隨機角色',onClick:()=>{ q=randomMe(); sfx.play('click'); redraw(); }},{id:'b-play',label:'✓ 就是這個',onClick:()=>{ kids.setMe(q); showIntro(); }}]});
+  d=doll($('doll'),{...q,pose:'rc',eye:'happy'}); stage.photo($('ball'),drones.find(d=>d.mine).mesh); ui.gpSetFocus([...K.map(k=>'p-'+k),'p-rand','b-play'],0);
+}
+function togglePause(){
+  if(phase!=='fly'&&phase!=='demo')return; engine.paused=!engine.paused;
+  if(!engine.paused){ ui.closeModal(); return; }
+  ui.showModal({title:'暫停',html:'',buttons:[{id:'b-resume',label:'繼續',onClick:togglePause},{id:'b-restart',label:'🔁 重新飛',onClick:()=>startFly(false)},{id:'b-demo',label:'👀 看示範',onClick:startDemo},{id:'b-cam',label:'🎥 視角：'+CAMS[camMode],onClick:()=>{ cycleCam(); engine.paused=false; togglePause(); }},{id:'b-menu',label:'📋 選規則',onClick:showIntro},
+    {id:'b-density',label:'HUD：'+DENSITY_LABELS[hud.density],onClick:()=>{ hud.cycleDensity(); engine.paused=false; togglePause(); }}]});
+}
+$('skip').onclick=()=>{ if(phase==='demo')askFly(); };
+addEventListener('keydown',e=>{
+  if(ui.modalOpen&&!ui._panel){                      // 選單開著：鍵盤也能選；Esc（手把 B 鍵也是送 Esc）＝回選單
+    const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.code];
+    if(d){ e.preventDefault(); ui.gpNav(d); return; }
+    if(e.code==='Enter'||e.code==='NumpadEnter'){ e.preventDefault(); if(!e.repeat)ui.gpConfirm(); return; }
+    if(e.code==='Escape'&&!engine.paused&&(phase!=='intro'||$('p-rand'))){ showIntro(); return; }
+  }
+  if(e.code==='Enter'&&phase==='demo'&&!engine.paused){ e.preventDefault(); e.stopPropagation(); askFly(); }
+  if(e.code==='KeyC')cycleCam(); if(e.code==='Escape')togglePause();
+  if(e.code==='KeyR'&&phase==='fly')startFly(cur.id==='return'&&step!=='score'); });
+/* 視角（v0.3）：後方（預設）→ 後方拉遠 → 高處往下看 → 側面。換關、重來都保留學生選的視角。 */
+const CAMS={tpv:'後方',far:'後方拉遠',top:'高處往下看',side:'側面'};
+function cycleCam(){ const k=Object.keys(CAMS); camMode=k[(k.indexOf(camMode)+1)%k.length]; hud.toast('視角：'+CAMS[camMode],'ok'); }
+hud.onCamButton(cycleCam); hud.onPauseButton(togglePause); hud.attachTouch(input);
+
+/* ── 鏡頭：示範用側面固定鏡頭；飛的時候跟在機後面，退回時自動拉高看得到中線 ── */
+const look=new THREE.Vector3(), _v=new THREE.Vector3();
+function updateCam(snap){
+  const cam=engine.camera, side=phase!=='fly'||camMode==='side', k=snap?1:side?.08:camK(.1);
+  if(side){ const a=cam.aspect, m=a>1.5?1:a>1?1.22:1.75; let S=W, kk=k;
+    if(phase==='demo'){ const L=cur.shots; let i=0; while(i<L.length-1&&demoT>=L[i+1][0])i++; S=L[i][1]; if(i!==shotI){ if(S.cut||shotI<0)kk=1; shotI=i; } else kk=.06; }
+    else if(phase==='foul')S={f:drones.indexOf(player),p:[-2.3,.35,-.5]};                    // 做錯時鏡頭拉近，看清楚錯在哪
+    if(S.f!=null){ const q=drones[S.f].pos; look.lerp(_v.copy(q),kk); cam.position.lerp(_v.set(q.x+S.p[0]*m,q.y+S.p[1]*m,q.z+S.p[2]*m),kk); }
+    else { look.lerp(_v.set(...S.l),kk); cam.position.lerp(_v.set(S.l[0]+(S.p[0]-S.l[0])*m,S.l[1]+(S.p[1]-S.l[1])*m,S.l[2]+(S.p[2]-S.l[2])*m+(phase==='demo'||phase==='fly'?0:Math.sin(performance.now()/4000)*.8)),kk); } }
+  else { const {x,y,z}=player.pos, s=Math.sin(player.yaw), c=Math.cos(player.yaw), ret=cur.id==='return'&&step!=='score';
+    const [bk,up,dn]=camMode==='far'?[3.1,ret?1.2:.7,ret?.3:.1]:camMode==='top'?[1.5,2,.35]:cur.id==='keep'?[1.7,.12,.05]:[ret?2.5:1.9,ret?1.1:.75,ret?.25:0];
+    _v.set(x-s*bk,y+up,z-c*bk); if(camMode!=='top')clampCamInField(_v); cam.position.lerp(_v,k); look.lerp(_v.set(x+s*.2,y-dn,z+c*.2),k); }
+  cam.lookAt(look);
+}
+engine.start(dt=>{
+  input.update(dt); ui.update(dt);
+  if(!engine.paused){
+    const p=input.player(0);
+    hud.setGpBar(p.device,{keyboard:'<kbd>R</kbd>重來　<kbd>C</kbd>視角',gamepad:'',touch:''});
+    if(phase==='demo'){ runDemo(dt);
+const g=anyGp(), m=input.pollMenu(dt), h=g?holdSkip.step(input.gpAxis(g,'yaw')):null;
+      if(phase==='demo'&&demoT>.6&&g&&(m.confirm||h==='confirm'))askFly(); }
+    else if(phase==='fly'){ flyT+=dt; cur.tick(dt,p); }
+    if(callT>0){ callT-=dt; if(callT<=0)$('call').style.display='none'; }
+  }
+  drones.forEach(d=>{ const demo=phase==='demo';
+    d.mesh.position.copy(d.pos); d.mesh.rotation.order='YXZ'; d.mesh.rotation.y=d.yaw+Math.PI;
+    const s=Math.sin(d.yaw), c=Math.cos(d.yaw), f=d.vel.x*s+d.vel.z*c, r=d.vel.x*c-d.vel.z*s, q=demo||d!==player;
+    const tx=q?-Math.max(-.4,Math.min(.4,f*.16)):-(d.tP||f*.12), tz=q?-Math.max(-.4,Math.min(.4,r*.16)):(d.tR||-r*.12);
+    d.mesh.rotation.x+=(tx-d.mesh.rotation.x)*.15; d.mesh.rotation.z+=(tz-d.mesh.rotation.z)*.15; });
+  { const demo=phase!=='fly', k=demo?(cur.close&&phase==='demo'?1:1.6):1;
+    drones.forEach((d,i)=>{ d.mesh.scale.copy(baseScale[i]).multiplyScalar(k); orbs[i].position.copy(d.pos); orbs[i].scale.setScalar(k); orbs[i].visible=d!==player||demo; });
+    tags.forEach(({i,m})=>{ const d=drones[i]; m.visible=(phase==='demo'?cur.tagsDemo:phase==='fly'?cur.tagsFly||[]:[]).includes(i); m.position.set(d.pos.x,d.pos.y+(phase==='demo'&&!cur.close?.42:.27),d.pos.z); }); }
+  if(phase==='fly'&&cur.id==='return'&&step!=='score'){ const m=Math.max(0,player.pos.z+F.BR);
+    $('team').innerHTML='回半場：'+['你','隊友一','隊友二'].map((n,i)=>`<span class="${back[i]||step==='go'?'ok':''}">${back[i]||step==='go'?'✓ ':''}${n}${i===0&&!back[0]&&step!=='go'?` 還有 ${m.toFixed(1)} m`:''}</span>`).join(''); }
+  goals.forEach(g=>g.light.intensity=.3);
+  { const tv=phase==='fly'&&camMode!=='side'; const dm=phase==='demo'; stage.goal(0,dm&&cur.close?'glass':!tv||(cur.id==='return'&&step==='score')?'show':cur.id==='keep'?'ghost':'hide'); stage.goal(1,dm&&cur.id==='keep'?'glass':'show'); }
+  updateCam(); engine.camera.updateMatrixWorld();
+  { const demo=phase!=='fly', k=demo&&!(cur.close&&phase==='demo')?1.6:1, ids=phase==='demo'?cur.tagsDemo:phase==='fly'?cur.tagsFly||[]:[];
+    stage.update(engine.paused?0:dt,k,engine.camera); kids.update(engine.paused?0:dt,engine.camera,stage.cheer,!!flagWant,phase==='fly'&&camMode!=='side'); eggs.update(engine.paused?0:dt,engine.camera,stage.cheer);
+    fx.labels([...ids.filter(i=>fx.fc?.d!==drones[i]).map(i=>({d:drones[i],text:LABEL[i],cls:i%3?'':i?'r':'b'})),...(phase==='fly'&&(camMode==='side'||camMode==='top')?[{d:player,text:'你',cls:'me'}]:[])],k,engine.camera); }
+  hud.setTelemetry(player.pos.y,player.vel.length());
+  hud.drawMinimap(player.pos,player.yaw+Math.PI,F.HL,drones.filter(d=>d!==player).map(d=>({pos:d.pos,color:d.team===0?'#60a5fa':'#f87171'})));
+  hud.update(dt,engine.camera,player.pos);
+});
+{ const q=new URLSearchParams(location.search).get('l'); showIntro(); if(ORDER.includes(q)){ pick(q); startDemo(); } }
+updateCam(true);
+addEventListener('beforeunload',()=>engine.dispose());
+window.ndDebug=()=>({id:cur.id,n,done:[...done],zone:cur.dbg?.(),phase,step,demoT,back:[...back],attackT,tries,pos:player.pos.toArray().map(v=>+v.toFixed(2))});
+</script>
+</body>
+</html>

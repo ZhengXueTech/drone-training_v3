@@ -18,7 +18,9 @@ export const CHAPTERS=[
             {title:'🎯 單項練習場',sub:'一次練一種技巧，可以重複挑戰、刷星星',levels:['x-hover','x-chase','x-cargo','x-agri','x-inspection','x-bridge','x-rescue','x-infinite']}],
     levels:['career-delivery','x-hover','x-chase','x-cargo','x-agri','x-inspection','x-bridge','x-rescue','x-infinite'] },
   { id:'soccer', n:3, emoji:'⚽', title:'無人機足球', enabled:true,
-    desc:'先在穿環特訓練對準、守門練防守，再上 3v3；擬真賽規照 FAI 正式比賽判罰。',
+    desc:'先到規則小學堂學五條規則，再練穿環、守門，最後上 3v3；擬真賽規照 FAI 正式比賽判罰。',
+    /* 2026-12-30 intro＝這一章最前面的教學卡片：不算關卡、不記成績，不影響進度、證書和成績代碼 */
+    intro:[{href:'levels/rule-class.html',title:'🏫 規則小學堂',desc:'五條一定要會的規則：先看示範，再換你飛。做錯了，小正會告訴你為什麼。',tags:['👀 先看再飛','🔰 第一次比賽先玩這個']}],
     levels:['soccer-aim','x-goalkeeper','soccer','soccer-real'],
     links:[{href:'pages/my-ball.html',label:'⚽ 選我的球機'}] },
   { id:'race', n:4, emoji:'🏁', title:'競速與改機', enabled:true,
